@@ -15,16 +15,17 @@ export function setupPractice(ui){
  }
  let game,side,level,flipped,moves=[],selected='',hint=null,pointer=null
  let engine,ready=false,job=null,timeout,failed=false
- let branch=null,feedback=null
+ let branch=null,feedback=null,analysis=null,future=[]
+ const exploring=()=>branch?.both===true
  const active=()=>document.body.classList.contains('practice')
- const myTurn=()=>active()&&game.turn()===side&&!game.isGameOver()
- const playerNames=()=>side==='w'?['You','Stockfish 19']:['Stockfish 19','You']
+ const myTurn=()=>active()&&(exploring()||game.turn()===side)&&!game.isGameOver()
+ const playerNames=()=>exploring()?['White','Black']:side==='w'?['You','Stockfish 19']:['Stockfish 19','You']
  const lastMove=()=>moves[moves.length-1]
 
  function persist(){
   const state={side,level,moves:moves.map(m=>m.lan)}
   if(feedback)state.feedback={lan:feedback.played.lan,grade:feedback.grade,detail:feedback.detail}
-  if(branch){branch.save(state);return}
+  if(branch){branch.save({...state,both:branch.both,future:future.map(m=>m.lan),flipped});return}
   remember(storageKey,JSON.stringify(state))
   say('practiceTitle','Resume Stockfish game')
  }
@@ -38,7 +39,7 @@ export function setupPractice(ui){
   say('feedback',played.san+' · '+grade+(detail?' · '+detail:''))
   $('feedback').hidden=false
   $('feedback').dataset.grade=grade
-  if(lastMove()===played||game.get(played.to)?.color===side)ui.gradeBadge(played,grade)
+  if(lastMove()===played||game.get(played.to)?.color===played.color)ui.gradeBadge(played,grade)
  }
  function gradeSearch(fen){
   job.score=null
@@ -100,11 +101,11 @@ export function setupPractice(ui){
   if(rating<1320)engine.postMessage('go depth '+job.depth)
   else engine.postMessage('go movetime '+(hint?550:rating===3200?2000:Math.round(250+500*(rating-1320)/1880)))
  }
- function think(isHint,grading=null){
+ function think(isHint,grading=null,background=false){
   if(job||!active()||game.isGameOver()||myTurn()!==isHint)return
   failed=false
   const rating=isHint?3200:level
-  job={hint:isHint,grading,position:game.fen(),rating,depth:2+Math.floor((rating-250)/180),lines:[],
+  job={hint:isHint,grading,background,position:game.fen(),rating,depth:2+Math.floor((rating-250)/180),lines:[],
    earliest:performance.now()+Number($('motion').value)}
   status()
   timeout=setTimeout(engineFailure,30000)
@@ -117,6 +118,10 @@ export function setupPractice(ui){
     if(data==='uciok'){w.postMessage('isready');return}
     if(data==='readyok'){ready=true;sendSearch();return}
     if(job.grading){gradeResponse(data);return}
+    if(job.hint&&exploring()&&data.startsWith('info depth ')){
+     const pv=data.match(/ score (cp|mate) (-?\d+) .* pv (.+)/)
+     if(pv)job.pv=pv
+    }
     if(job.rating<1320&&data.startsWith('info depth '+job.depth+' ')){
      const line=data.match(/ multipv (\d+) score (cp|mate) (-?\d+) .* pv (\S+)/)
      if(line)job.lines[Number(line[1])-1]={move:line[4],score:Number(line[3]),mate:line[2]==='mate'}
@@ -130,9 +135,11 @@ export function setupPractice(ui){
     if(!move){engineFailure();return}
     clearTimeout(timeout)
     if(job.hint){
+     const {background,play,pv}=job
      job=null
-     hint=move
-     selected=''
+     if(exploring())showAnalysis(move,pv)
+     if(play){commit(move,true);return}
+     if(!background){hint=move;selected=''}
      markers();status()
     }else{
      // Give the player's slide time to finish even on very short searches.
@@ -142,32 +149,63 @@ export function setupPractice(ui){
    w.postMessage('uci')
   }catch{engineFailure()}
  }
+ function showAnalysis(move,pv){
+  const line=[],copy=new Chess(game.fen())
+  const score=pv?Number(pv[2])*(game.turn()==='w'?1:-1):null
+  if(pv&&pv[3].startsWith(move.lan)){
+   for(const lan of pv[3].trim().split(/\s+/).slice(0,5)){
+    try{line.push(copy.move(lan).san)}catch{break}
+   }
+  }
+  analysis={move}
+  if(score!==null){
+   const mate=pv[1]==='mate'
+   say('lineScore',mate?(score<0?'−':'')+'M'+Math.abs(score):(score>0?'+':'')+(score/100).toFixed(2))
+   $('fill').style.height=(50+48*Math.tanh((mate?Math.sign(score)*10000:score)/500))+'%'
+  }
+  say('continuation','Stockfish 19  ·  '+(line.length?line.join('   '):move.san))
+ }
+ function evaluateLine(grading=null){
+  if(!exploring())return
+  analysis=null
+  const mate=game.isCheckmate(),over=game.isGameOver()
+  say('lineScore',mate?'Mate':over?'Draw':'…')
+  $('fill').style.height=mate?(game.turn()==='b'?'100%':'0%'):'50%'
+  say('continuation',over?'End of variation':'Stockfish 19  ·  Analyzing…')
+  if(!over)think(true,grading,true)
+ }
  function status(){
-  const over=game.isGameOver(),ours=game.turn()===side
+  const over=game.isGameOver(),ours=exploring()||game.turn()===side
+  const color=game.turn()==='w'?'White':'Black'
   let title=ours?(game.inCheck()?'You’re in check':'Your move'):'Stockfish is thinking…'
   let detail=ours?'Tap a piece, then its destination, or drag it.':'Playing as '+(side==='w'?'White':'Black')+'.'
   if(over){
-   title=game.isCheckmate()?(ours?'Checkmate · You lost':'Checkmate · You won'):'Draw'
+   title=game.isCheckmate()?(exploring()?'Checkmate · '+(color==='White'?'Black':'White')+' wins':ours?'Checkmate · You lost':'Checkmate · You won'):'Draw'
    detail=game.isStalemate()?'Stalemate.':game.isInsufficientMaterial()?'Insufficient material.':
     game.isThreefoldRepetition()?'Threefold repetition.':game.isDrawByFiftyMoves()?'Fifty-move rule.':'Review the game to see the turning points.'
   }else if(failed){
    title='Engine paused';detail='Retry to restart Stockfish from this position.'
-  }else if(job?.hint){
-   detail='Looking for your strongest move…'
+  }else if(job?.hint&&!job.background){
+   title=job.play?'Playing best move…':'Finding best move…'
+   detail=job.play?'Stockfish will play when ready.':'Tap again to play the suggestion.'
   }else if(hint){
-   title='Try '+hint.san
-   detail='Move the '+pieces[hint.piece]+' from '+hint.from+' to '+hint.to+'. '+explain(hint)
+   title=hint.san+' · '+hint.from+' → '+hint.to
+   detail='Tap Play '+hint.san+' or move the '+pieces[hint.piece]+'. '+explain(hint)
+  }else if(exploring()){
+   title=color+' to move'+(game.inCheck()?' · Check':'')
+   detail='Play either side or tap Best move twice. Your original game stays unchanged.'
   }else if(ours&&lastMove()){
    detail='Stockfish played '+lastMove().san+'. '+(game.inCheck()?'Get your king out of check.':'Select a piece to see legal moves.')
   }
   say('turn',title);say('advice',detail)
-  $('ask').disabled=over||!ours||!!job||failed
-  say('ask',job?.hint?'Thinking…':hint?'Hide hint':'Best move')
-  $('applyHint').hidden=!hint
-  if(hint)say('applyHint','Play '+hint.san)
+  $('ask').disabled=over||!ours||!!job?.play||failed
+  $('ask').setAttribute('aria-pressed',String(!!hint))
+  say('ask',hint?'Play '+hint.san:job?.play?'Playing…':job?.hint&&!job.background?'Tap to play':'Best move')
+  $('hideHint').hidden=!hint&&!(job?.hint&&!job.background)
   $('retryEngine').hidden=!failed
   $('undo').disabled=moves.length<=(branch?0:side==='b'?1:0)
   $('gameReview').disabled=!moves.length
+  $('forward').disabled=!future.length
  }
  function markers(){
   board.querySelectorAll('.selected,.destination,.suggestion,.checkline').forEach(el=>el.remove())
@@ -175,59 +213,79 @@ export function setupPractice(ui){
    const king=game.board().flat().find(p=>p?.type==='k'&&p.color===game.turn())
    if(king)highlight(king.square,'checkline')
   }
-  if(selected){
-   highlight(selected,'selected')
-   const seen=new Set()
-   for(const move of game.moves({square:selected,verbose:true})){
-    if(!seen.has(move.to))highlight(move.to,move.captured?'destination take':'destination')
-    seen.add(move.to)
-   }
-  }
+  if(selected)ui.legalTargets(game,selected)
   if(hint)arrow(hint.lan)
  }
  function display(delta){
   paint(game,lastMove(),delta,playerNames(),flipped,branch?[...branch.history,...moves]:moves)
   markers();status();showGrade()
+  if(branch){
+   $('bar').style.transform=flipped?'rotate(180deg)':''
+   say('lineRoot',branch.original?'Game · '+branch.original:'From game end')
+   $('timeline').replaceChildren(...[null,...moves,...future].map((m,index)=>{
+    const button=document.createElement('button')
+    button.textContent=m?m.before.split(' ')[5]+(m.color==='w'?'. ':'… ')+m.san:'Start'
+    button.setAttribute('aria-current',String(index===moves.length))
+    button.onclick=()=>seek(index)
+    return button
+   }))
+   const current=$('timeline').children[moves.length]
+   $('timeline').scrollLeft=current.offsetLeft-$('timeline').clientWidth/2
+   return
+  }
   say('notation',(branch?'Variation · ':'')+moves.map((m,i)=>(m.color==='w'?m.before.split(' ')[5]+'. ':i===0?m.before.split(' ')[5]+'… ':'')+m.san).join('  '))
   $('notation').scrollTop=$('notation').scrollHeight
  }
  function commit(move,knownBest=false){
   if(job)stopEngine()
-  if(game.turn()===side)clearGrade()
-  const assisted=knownBest||hint?.lan===move.lan
+  if(exploring()||game.turn()===side)clearGrade()
+  const assisted=knownBest||hint?.lan===move.lan||analysis?.move.lan===move.lan
   const played=game.move(move.lan)
+  future=[];analysis=null
   moves.push(played);hint=null;selected='';failed=false
-  if(played.color===side&&(assisted||played.san.endsWith('#')))feedback={played,grade:'Best move'}
+  if((exploring()||played.color===side)&&(assisted||played.san.endsWith('#')))feedback={played,grade:'Best move'}
   persist();playSound(played);display(1)
+  if(exploring()){evaluateLine(feedback?null:played);return}
   if(game.isGameOver())stopEngine()
   else if(!myTurn())think(false,feedback?null:played)
  }
- function start(saved){
+ function start(saved,opening=false){
   const next=branch?new Chess(branch.fen):new Chess()
   const history=saved.moves.map(lan=>next.move(lan))
   if(!['w','b'].includes(saved.side))throw Error('Invalid practice settings')
   stopEngine();clearGrade()
-  game=next;side=saved.side;level=strength(saved.level);flipped=side==='b'
+  game=next;side=saved.side;level=strength(saved.level);flipped=branch?(saved.flipped??branch.flipped):side==='b'
+  analysis=null;future=[]
+  if(branch){
+   branch.both=saved.both??opening
+   const copy=new Chess(game.fen())
+   future=(saved.future||[]).map(lan=>copy.move(lan))
+  }
+  $('mode').hidden=$('linePanel').hidden=!branch
+  $('notation').hidden=!!branch
+  modeControls()
   $('restart').hidden=$('gameReview').hidden=!!branch
   $('returnLine').hidden=!branch
   say('open',branch?'‹ Review':'‹ My games')
-  showStrength($('gameLevel'),'levelName',level)
   moves=history;hint=null;selected='';pointer=null
-  const played=moves.at(lastMove()?.color===side?-1:-2)
+  const played=moves.at(exploring()||lastMove()?.color===side?-1:-2)
   const prior=saved.feedback
-  if(played&&played.color===side&&played.lan===prior?.lan&&
+  if(played&&(exploring()||played.color===side)&&played.lan===prior?.lan&&
      ['Best move','Good move','Inaccuracy','Mistake','Blunder'].includes(prior.grade)){
    feedback={played,grade:prior.grade,detail:prior.detail}
   }
   board.replaceChildren()
   document.body.classList.add('review','practice')
-  window.scrollTo(0,0);persist();display(0)
-  if(!myTurn()&&!game.isGameOver())think(false)
+  window.scrollTo(0,0);display(0)
+  if(opening)return
+  persist()
+  if(exploring())evaluateLine()
+  else if(!myTurn()&&!game.isGameOver())think(false)
  }
  function leave(){
   stopEngine();clearGrade();pointer=null
   branch=null;say('open','‹ My games')
-  document.body.classList.remove('practice')
+  document.body.classList.remove('practice','exploring')
   board.replaceChildren()
  }
  function setup(){
@@ -237,11 +295,6 @@ export function setupPractice(ui){
   $('setup').showModal()
  }
  $('level').oninput=e=>showStrength(e.target,'setupLevel',e.target.valueAsNumber)
- $('gameLevel').oninput=e=>{
-  level=e.target.valueAsNumber
-  showStrength(e.target,'levelName',level)
- }
- $('gameLevel').onchange=persist
  if(recall(storageKey))say('practiceTitle','Resume Stockfish game')
  $('practice').onclick=()=>{
   if(recall(storageKey)){
@@ -264,15 +317,59 @@ export function setupPractice(ui){
   leave();resume()
  },{capture:true})
  $('returnLine').onclick=()=>$('open').click()
- $('practiceFlip').onclick=()=>{flipped=!flipped;display(0)}
- $('retryEngine').onclick=()=>think(myTurn())
+ function modeControls(){
+  document.body.classList.toggle('exploring',exploring())
+  $('forward').hidden=!exploring()
+  $('lineScore').hidden=$('continuation').hidden=!exploring()
+  $('both').setAttribute('aria-pressed',String(exploring()))
+  $('opponent').setAttribute('aria-pressed',String(!exploring()))
+  say('undo',exploring()?'‹ Back':'↶ Undo')
+ }
+ function changeMode(both){
+  if(!branch||branch.both===both)return
+  stopEngine();clearGrade();clearDrag()
+  branch.both=both;hint=null;selected='';analysis=null
+  if(!both)side=lastMove()?.color||game.turn()
+  modeControls();persist();display(0)
+  if(both)evaluateLine()
+  else if(!myTurn())think(false)
+ }
+ $('both').onclick=()=>changeMode(true)
+ $('opponent').onclick=()=>changeMode(false)
+ function seek(index){
+  if(!branch||index<0||index>moves.length+future.length||index===moves.length)return
+  if(!exploring()){branch.both=true;modeControls()}
+  const delta=index-moves.length
+  stopEngine();clearGrade();clearDrag();hint=null;selected=''
+  while(moves.length>index){game.undo();future.unshift(moves.pop())}
+  while(moves.length<index)moves.push(game.move(future.shift().lan))
+  if(Math.abs(delta)===1)playSound(delta>0?lastMove():future[0])
+  persist();display(delta);evaluateLine(lastMove())
+ }
+ $('forward').onclick=()=>seek(moves.length+1)
+ $('practiceFlip').onclick=()=>{flipped=!flipped;display(0);if(branch)persist()}
+ $('retryEngine').onclick=()=>exploring()?evaluateLine():think(myTurn())
  $('ask').onclick=()=>{
-  if(hint){hint=null;markers();status();return}
+  if(!myTurn())return
+  if(hint){commit(hint,true);return}
+  if(job?.hint){
+   if(job.background)job.background=false
+   else job.play=true
+   status();return
+  }
+  if(analysis){hint=analysis.move;selected='';markers();status();return}
   think(true)
  }
- $('applyHint').onclick=()=>{if(hint&&myTurn())commit(hint)}
+ $('hideHint').onclick=()=>{
+  if(job?.hint){
+   if(exploring()){job.background=true;job.play=false}
+   else stopEngine()
+  }
+  hint=null;markers();status()
+ }
  $('undo').onclick=()=>{
   if($('undo').disabled)return
+  if(exploring()){seek(moves.length-1);return}
   stopEngine();clearGrade();hint=null;selected=''
   let delta=0
   do{game.undo();moves.pop();delta--}while(moves.length&&game.turn()!==side)
@@ -296,14 +393,7 @@ export function setupPractice(ui){
  }
  function attempt(to){
   const legal=game.moves({square:selected,verbose:true}).filter(m=>m.to===to)
-  if(legal.length===1){commit(legal[0]);return}
-  if(legal.length>1){
-   const dialog=$('promotion')
-   dialog.querySelectorAll('button').forEach(button=>{
-    button.onclick=()=>{dialog.close();commit(legal.find(m=>m.promotion===button.value))}
-   })
-   dialog.showModal()
-  }
+  ui.chooseMove(legal,move=>commit(move))
  }
  function clearDrag(){
   if(pointer?.piece){
@@ -316,13 +406,17 @@ export function setupPractice(ui){
   if(!myTurn()||!e.isPrimary||e.button!==0)return
   const from=square(e)
   if(!from)return
-  const own=game.get(from)?.color===side
+  const own=game.get(from)?.color===game.turn()
   if(!own&&!selected)return
   const piece=own?board.querySelector('.piece:not(.captured)[data-s="'+from+'"]'):null
   pointer={id:e.pointerId,x:e.clientX,y:e.clientY,from,piece,previous:selected}
   board.setPointerCapture(e.pointerId)
   if(own){
-   if(job?.hint){stopEngine();status()}
+   if(job?.hint&&!job.background){
+    if(exploring()){job.background=true;job.play=false}
+    else stopEngine()
+    status()
+   }
    selected=from;markers()
   }
  })
@@ -351,15 +445,17 @@ export function setupPractice(ui){
    }
   }
  })
- return (fen,history,move,variation,save,resume)=>{
-  branch={fen,history,resume,save}
+ return (fen,history,move,variation,save,resume,options)=>{
+  branch={fen,history,resume,save,...options}
   if(variation){
    try{start(variation);return}catch{branch=null;resume();return}
   }
   const saved=recall(storageKey)
   let rating=level||800
   try{if(saved)rating=strength(JSON.parse(saved).level)}catch{}
-  start({side:fen.split(' ')[1],level:rating,moves:[]})
-  commit(game.moves({verbose:true}).find(candidate=>candidate.lan===move),true)
+  start({side:fen.split(' ')[1],level:rating,moves:[]},true)
+  // Lay out the starting squares before moving from review into the variation.
+  void board.offsetWidth
+  commit(game.moves({verbose:true}).find(candidate=>candidate.lan===move),options.knownBest)
  }
 }

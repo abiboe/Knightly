@@ -3,6 +3,13 @@ import {setupPractice} from './practice.js'
 import {setupLibrary,estimateAccuracy} from './library.js'
 const $=id=>document.getElementById(id), board=$('board'),say=(id,v)=>{if($(id).textContent!==String(v))$(id).textContent=v}
 const paths={
+ close:'M6 6l12 12M18 6 6 18',
+ eye:'M2 12Q12 -3 22 12Q12 27 2 12ZM15 12a3 3 0 1 0-6 0 3 3 0 1 0 6 0',
+ hidden:'M3 3l18 18M9 5q8-2 13 7l-3 4M5 8l-3 4q5 9 14 6',
+ glide:'M2 8h6M2 16h6M5 12h16m-6-6 6 6-6 6',
+ down:'M6 9l6 6 6-6',
+ line:'M6 20V4m0 13c0-7 12-2 12-13m-4 4 4-4 4 4',
+ check:'M5 12l5 5L20 7',
  knight:'M5 20h15M6 17h13C19 9 17 5 10 3l.2 3L5 11l1 3 5-2 2-3c1 4-4 5-5 8M9 8h.1',
  user:'M16 7a4 4 0 1 1-8 0 4 4 0 0 1 8 0M4 21v-2a6 6 0 0 1 6-6h4a6 6 0 0 1 6 6v2',
  search:'M17 10a7 7 0 1 1-14 0 7 7 0 0 1 14 0M15 15l6 6',
@@ -79,6 +86,47 @@ function applyMotion(){
  board.style.setProperty('--glide',motion.value+'ms')
  board.classList.toggle('instant',motion.value==='0')
 }
+for(const dialog of document.querySelectorAll('dialog')){
+ dialog.querySelector('.dismiss').onclick=()=>dialog.close()
+ dialog.addEventListener('click',event=>{
+  if(event.target!==dialog)return
+  const box=dialog.getBoundingClientRect()
+  if(event.clientX<box.left||event.clientX>box.right||event.clientY<box.top||event.clientY>box.bottom)dialog.close()
+ })
+}
+function picker(control,title,symbol,items,extra){
+ const triggers=extra?[control,extra]:[control]
+ function refresh(){
+  const label=items.find(([value])=>String(value)===control.value)[1]
+  for(const button of triggers){
+   button.replaceChildren(icon(symbol),label,icon('down'))
+   button.setAttribute('aria-label',title+', '+label)
+  }
+ }
+ for(const button of triggers)button.onclick=()=>{
+  stop()
+  say('optionsTitle',title)
+  $('optionsIcon').replaceChildren(icon(symbol))
+  $('choices').replaceChildren(...items.map(([value,label,detail])=>{
+   const item=document.createElement('button'),note=document.createElement('small')
+   item.value=value
+   item.setAttribute('aria-pressed',String(control.value===item.value))
+   note.textContent=detail
+   item.append(label,note,icon('check'))
+   item.onclick=()=>{
+    $('options').close()
+    if(control.value===item.value)return
+    control.value=item.value;refresh();control.dispatchEvent(new Event('change'))
+   }
+   return item
+  }))
+  $('options').showModal()
+  $('choices').querySelector('[aria-pressed=true]').focus({preventScroll:true})
+ }
+ refresh()
+}
+picker(motion,'Piece animation','glide',[[420,'Slow','420 ms · Follow each move'],[280,'Medium','280 ms · Smooth slides'],[150,'Fast','150 ms · Quick replay'],[0,'Off','Place pieces instantly']],$('practiceMotion'))
+picker($('speed'),'Analysis speed','rapid',[[75,'Quick','75 ms per position'],[450,'Deep','450 ms per position']],null)
 motion.onchange=()=>{applyMotion();remember('glide',motion.value)}
 applyMotion()
 let probes=0
@@ -98,11 +146,14 @@ function place(el,s){
  let x=s.charCodeAt(0)-97,y=8-Number(s[1])
  el.style.transform='translate3d('+(rev?7-x:x)*100+'%,'+(rev?7-y:y)*100+'%,0)'
 }
+let armed=false,inspection=''
 function draw(i,showHint=false){
+ armed=false;inspection=''
+ const prior=preview?idx-1:idx
  if(!showHint&&!preview&&Math.abs(i-idx)===1&&board.querySelector('svg'))playSound(hist[Math.max(i,idx)-1])
  preview=showHint
  const position=preview?i-1:i
- paintBoard(new Chess(pos[position]),preview?null:hist[i-1],i-idx,names,hist.slice(0,position))
+ paintBoard(new Chess(pos[position]),preview?null:hist[i-1],position-prior,names,hist.slice(0,position))
  if(preview)arrow(vals[position].move)
  $('bar').style.transform=rev?'rotate(180deg)':''
  buttons[idx]?.classList.remove('active');idx=i;buttons[i]?.classList.add('active')
@@ -131,8 +182,13 @@ function paintBoard(game,m,delta,players,history){
  }
  for(let [t,s] of fresh){
  let k=old.findIndex(e=>e.dataset.type===t),e
+ // Preserve the moving node even when the pawn changes identity on promotion.
+ if(k<0&&delta===1&&m?.promotion&&s===m.to)k=old.findIndex(e=>e.dataset.s===m.from)
+ if(k<0&&delta===-1&&t[1]==='p'&&s[1]===(t[0]==='w'?'7':'2'))
+  k=old.findIndex(e=>e.dataset.type[0]===t[0]&&e.dataset.s[1]===(t[0]==='w'?'8':'1'))
  if(k>=0&&Math.abs(delta)<=1){
   e=old.splice(k,1)[0]
+  if(e.dataset.type!==t)e.querySelector('use').setAttribute('href','standard.svg#'+t)
   measureSlide(e)
  }else{
   e=document.createElement('div');e.className='piece'
@@ -229,24 +285,32 @@ function alternativeTip(move,reply){
  return explain(move)
 }
 let showBest=recall('bestArrow')!=='off'
+const currentPly=()=>preview?idx-1:idx
 function bestNow(v,bad){
  const button=$('bestNow')
- button.hidden=preview
- if(preview)return
+ $('arrows').hidden=preview||!v?.move
+ $('arrows').setAttribute('aria-pressed',String(showBest||armed))
+ $('arrows').replaceChildren(icon(showBest||armed?'eye':'hidden'))
  button.disabled=!v?.move
- button.dataset.reply=String(bad)
- button.setAttribute('aria-pressed',String(showBest))
+ button.dataset.reply=String(bad&&!preview)
+ button.setAttribute('aria-pressed',String(armed))
  if(!v?.move){
   say('bestNow',v?.mate==='Mate'?'Checkmate':v?.mate==='Draw'?'Draw':'Finding best move…')
   return
  }
- const side=pos[idx].split(' ')[1]==='w'?'White':'Black'
- say('bestNow','Best move · '+side+' '+v.san)
- button.title=showBest?'Hide best move arrow':'Show best move arrow'
- if(showBest&&!bad)arrow(v.move,'currentBest')
+ const side=pos[currentPly()].split(' ')[1]==='w'?'White':'Black'
+ say('bestNow',armed?'Play '+v.san+' ↗':'Best move · '+side+' '+v.san)
+ button.title=armed?'Play in a new variation':'Preview best move'
+ if((showBest||armed)&&!bad&&!preview)arrow(v.move,'currentBest')
 }
 $('bestNow').onclick=()=>{
- showBest=!showBest;remember('bestArrow',showBest?'on':'off')
+ stop()
+ if(armed){launchVariation(false);return}
+ clearSelection();armed=true
+ tipKey='';update()
+}
+$('arrows').onclick=()=>{
+ showBest=!(showBest||armed);armed=false;remember('bestArrow',showBest?'on':'off')
  tipKey='';update()
 }
 function coach(a,v){
@@ -260,7 +324,7 @@ function coach(a,v){
  bestNow(v,bad)
  $('grade').dataset.alert=String(!preview&&bad)
  $('hint').hidden=!played||!a?.move||a.move===played.lan
- say('hint',preview?'Back to the game':'Show '+(a?.san||'')+' on board')
+ say('hint',preview?'Back to the game':'Try '+(a?.san||'')+' instead')
  if(!played){say('tip','');return}
  const side=played.color==='w'?'White':'Black'
  if(preview){
@@ -274,7 +338,7 @@ function coach(a,v){
  let text=explain(played)
  if(bad&&v.move){
   const reply=new Chess(pos[idx]).move(v.move)
-  showError(played,showBest?reply:null)
+  showError(played,showBest||armed?reply:null)
   const other=played.color==='w'?'Black':'White'
   if(reply.san.endsWith('#'))text=other+' can checkmate with '+reply.san+'. Check the king’s escape squares first.'
   else if(reply.captured)text=other+' can take the '+pieces[reply.captured]+' with '+reply.san+'. Look for a way to protect it or create a stronger threat.'
@@ -335,11 +399,18 @@ function update(){
  $('fill').style.height=(50+48*Math.tanh((v?.cp||0)/500))+'%'
  if(!preview)say('best',idx?(playerColor===hist[idx-1].color?'You played ':idx%2?'White played ':'Black played ')+hist[idx-1].san+'  ·  Engine choice  '+(a?.san||'…'):'First choice  '+(v?.san||'…'))
  coach(a,v)
+ if(armed&&v?.move){
+  const move=new Chess(pos[currentPly()]).move(v.move)
+  say('grade','Best move · '+move.san)
+  $('grade').dataset.alert='false'
+  say('best',pieces[move.piece]+' · '+move.from+' → '+move.to)
+  say('tip','Tap Play '+move.san+' to explore a variation. '+explain(move))
+ }
  $('advance').disabled=idx===hist.length
  $('branch').disabled=!v?.move
  const ply=preview?idx-1:idx
  $('resumeLine').hidden=!(savedLine?.ply===ply&&savedLine.fen===pos[ply])
- say('branch',v?.move?'Play '+v.san+' ↗':'Play this line')
+ say('branch',v?.move?'Explore '+v.san+' ↗':'Explore line')
  graph()
  // Each score resolves one more move. Avoid rebuilding the whole move list per position.
  for(let i=graded+1;i<done;i++){
@@ -370,10 +441,13 @@ function completed(){
  const scores=official?library.score(reviewRecord):estimateAccuracy(hist,vals)
  say('accuracy',(official?'Chess.com':'Est. accuracy')+'   ♔ '+(scores[0]??'—')+'   ♚ '+(scores[1]??'—'))
 }
-async function analyze(){
+async function analyze(resuming=false){
+ armed=false;clearSelection()
  const runId=++analysisId
  const key='analysis:19-full:'+ $('speed').value+':'+gameKey
- worker?.terminate();worker=null;vals=[];done=0;graded=0;faults=0;tipKey=''
+ worker?.terminate();worker=null;tipKey=''
+ if(!resuming){vals=[];done=0}
+ graded=0;faults=0
  chartDone=-1
  buttons.forEach((button,i)=>{
   button.textContent=hist[i-1].san.replace(/^[KQRBN]/,p=>'♔♕♖♗♘'['KQRBN'.indexOf(p)])
@@ -381,7 +455,7 @@ async function analyze(){
  })
  const hot=recentScores.get(key)
  if(hot){vals=hot;done=vals.length}
- if(preview)draw(idx)
+ if(preview&&!resuming)draw(idx)
  else update()
  if(hot){completed();return}
  say('accuracy','')
@@ -440,7 +514,7 @@ function load(pgn,who='',demo=false,record=null){
  say('meta',[date,Math.ceil(h.length/2)+' moves',g.Result||'*'].filter(Boolean).join('  ·  '))
  if(reuse){
   document.body.classList.add('review')
-  if(idx!==1||preview||demo||priorOrientation!==rev){preview=true;go(demo?16:1)}
+  if(idx!==1||preview||demo||armed||inspection||priorOrientation!==rev){preview=true;go(demo?16:1)}
   else {$('moves').scrollTop=0}
   window.scrollTo(0,0);return
  }
@@ -450,13 +524,13 @@ function load(pgn,who='',demo=false,record=null){
  $('moves').replaceChildren(fragment)
  idx=0;preview=false;board.replaceChildren();document.body.classList.add('review');analyze();go(demo?16:1);window.scrollTo(0,0)
 }
-$('speed').onchange=analyze
+$('speed').onchange=()=>analyze()
 $('flip').onclick=()=>{rev=!rev;draw(idx,preview)}
-$('hint').onclick=()=>{stop();draw(idx,!preview)}
+$('hint').onclick=()=>{stop();draw(idx,!preview);window.scrollTo(0,0)}
 $('play').onclick=()=>{if(timer)return stop();if(preview)draw(idx);if(idx===hist.length)go(0);say('play','Ⅱ');timer=setInterval(()=>{draw(idx+1);if(idx===hist.length)stop()},1050)}
 $('errors').onclick=()=>{for(let j=1;j<=hist.length;j++){let i=(idx+j-1)%hist.length+1;if((!playerColor||hist[i-1].color===playerColor)&&marks[label(i)])return go(i)}}
 for(let [id,f] of Object.entries({start:()=>0,end:()=>hist.length,next:()=>idx+1,prev:()=>idx-1}))$(id).onclick=()=>go(f())
-document.onkeydown=e=>{if(document.body.classList.contains('review')&&!document.body.classList.contains('practice')&&['ArrowLeft','ArrowRight'].includes(e.key))go(idx+(e.key==='ArrowLeft'?-1:1))}
+document.onkeydown=e=>{if(!document.querySelector('dialog[open]')&&document.body.classList.contains('review')&&!document.body.classList.contains('practice')&&['ArrowLeft','ArrowRight'].includes(e.key))go(idx+(e.key==='ArrowLeft'?-1:1))}
 if(location.hostname!=='appassets.androidplatform.net'&&'serviceWorker' in navigator)navigator.serviceWorker.register('./sw.js').catch(()=>{})
 let generation=0, games=[], limit=30, username=''
 const db=new Promise(resolve=>{
@@ -688,27 +762,69 @@ $('switch').onclick=()=>{
 }
 if(recall('player')){showProfile(recall('player'));sync(recall('player'))}
 else listProfiles()
-const playFrom=setupPractice({Chess,$,board,say,arrow,highlight,playSound,remember,recall,explain,pieces,gradeMove,gradeBadge,
+function clearSelection(){
+ inspection=''
+ board.querySelectorAll('.selected,.destination').forEach(el=>el.remove())
+}
+function legalTargets(game,from){
+ highlight(from,'selected')
+ const seen=new Set()
+ for(const move of game.moves({square:from,verbose:true})){
+  if(seen.has(move.to))continue
+  seen.add(move.to)
+  highlight(move.to,move.captured?'destination take':'destination')
+ }
+}
+function chooseMove(legal,play){
+ if(!legal.length)return
+ if(legal.length===1){play(legal[0]);return}
+ const dialog=$('promotion')
+ say('promoDetail','Choose a piece for '+legal[0].to+'.')
+ for(const button of dialog.querySelectorAll('button[value]')){
+  const move=legal.find(m=>m.promotion===button.value)
+  button.querySelector('svg')?.remove()
+  button.insertAdjacentHTML('afterbegin','<svg aria-hidden="true" viewBox="-2 -2 44 44"><use href="standard.svg#'+move.color+move.promotion+'"/></svg>')
+  button.onclick=()=>{dialog.close();play(move)}
+ }
+ dialog.showModal()
+}
+board.addEventListener('click',event=>{
+ if(document.body.classList.contains('practice'))return
+ stop()
+ const box=board.getBoundingClientRect()
+ const x=Math.floor((event.clientX-box.left)*8/box.width),y=Math.floor((event.clientY-box.top)*8/box.height)
+ const square='abcdefgh'[rev?7-x:x]+(rev?y+1:8-y)
+ const game=new Chess(pos[currentPly()]),from=inspection
+ clearSelection()
+ if(armed){armed=false;tipKey='';update()}
+ if(from===square)return
+ if(game.get(square)?.color===game.turn()){
+  inspection=square;legalTargets(game,square)
+ }else if(from){
+  chooseMove(game.moves({square:from,verbose:true}).filter(m=>m.to===square),move=>launchVariation(false,move.lan))
+ }
+})
+const playFrom=setupPractice({Chess,$,board,say,arrow,highlight,playSound,remember,recall,explain,pieces,gradeMove,gradeBadge,legalTargets,chooseMove,
  paint(game,last,delta,players,flipped,history){
   rev=flipped;reviewOwner=null
   paintBoard(game,last,delta,players,history)
  },
  review
 })
-function launchVariation(resume){
- const ply=preview?idx-1:idx,choice=vals[ply]?.move
+function launchVariation(resume,manual){
+ const ply=currentPly(),choice=manual||vals[ply]?.move
  if(!choice&&!resume)return
  const orientation=rev,wasPreview=preview,owner=reviewOwner
- stop();analysisId++;worker?.terminate();worker=null
+ stop();armed=false;clearSelection();analysisId++;worker?.terminate();worker=null
  playFrom(pos[ply],hist.slice(0,ply),choice,resume?savedLine:null,state=>{
-  savedLine=state.moves.length?{...state,ply,fen:pos[ply]}:null
+  savedLine=state.moves.length||state.future?.length?{...state,ply,fen:pos[ply]}:null
   remember(lineKey,JSON.stringify(savedLine))
  },()=>{
   rev=orientation;reviewOwner=owner
-  if(done!==pos.length){preview=false;analyze();draw(idx)}
-  else draw(idx,wasPreview)
+  draw(idx,wasPreview)
+  if(done!==pos.length)analyze(true)
   window.scrollTo(0,0)
- })
+ },{flipped:orientation,knownBest:choice===vals[ply]?.move,original:hist[ply]?.san})
 }
 $('branch').onclick=()=>launchVariation(false)
 $('resumeLine').onclick=()=>launchVariation(true)

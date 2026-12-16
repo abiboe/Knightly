@@ -4,25 +4,29 @@
 </style>
 <header><i data-icon="knight"></i><b>Knightly<small class=signature>Developed by <em>@abiboe</em></small></b><button class="push primary" id="open">‹ My games</button><button id="sound" aria-label="Move sounds" aria-pressed="true" title="Move sounds"></button></header>
 <main><article><div class="row sideRow"><div id=topP class=player></div><div class=taken id=topTaken></div></div><div class=frame><div id=bar><div id=fill></div></div><div id=board></div></div>
-<div class="row belowBoard"><div><div class="player white" id=bottomP></div><div id=bottomTaken class=taken></div></div><button class=push id=bestNow aria-pressed=true>Best move</button></div></article>
+<div class="row belowBoard"><div><div class="player white" id=bottomP></div><div id=bottomTaken class=taken></div></div>
+<div id=bestTools class=push><button id=bestNow>Best move</button><button id=arrows aria-label="Best move arrows" aria-pressed=true></button></div>
+<button id=practiceMotion class="push picker" aria-haspopup=dialog aria-label="Piece animation speed"></button></div></article>
 <div id=practicePanel>
-<div class="row controls"><button id=ask class=primary>Best move</button><button id=undo>↶ Undo</button><button id=practiceFlip aria-label="Flip board">⇅ Flip</button></div>
-<section aria-live=polite><div id=feedback hidden></div><div class="row turnRow"><h2 id=turn></h2>
-<button id=applyHint hidden></button><button id=retryEngine hidden>Retry engine</button></div><p id=advice></p></section>
-<div class=strength>
-<div class=row><label for=gameLevel>Opponent strength</label><output class=push for=gameLevel id=levelName></output></div>
-<div class=scale><small>250</small><input id=gameLevel type=range min=250 max=3200 step=10 value=800><small>3200+</small></div>
+<div class="row controls"><button id=ask class=primary>Best move</button><button id=undo>↶ Undo</button><button id=forward hidden>Next ›</button><button id=practiceFlip aria-label="Flip board">⇅ Flip</button></div>
+<div id=linePanel hidden>
+<div class=row><i data-icon=line></i><b>Variation</b><small id=lineRoot></small><output class=push id=lineScore aria-label="Evaluation for White"></output></div>
+<div id=timeline aria-label="Variation moves"></div>
+<div id=continuation></div>
 </div>
+<section aria-live=polite><div id=feedback hidden></div><div class="row turnRow"><h2 id=turn></h2>
+<button id=hideHint hidden>Hide hint</button><button id=retryEngine hidden>Retry engine</button></div><p id=advice></p></section>
+<div id=mode class="row controls" hidden><button id=both>Both sides</button><button id=opponent>Vs Stockfish</button></div>
 <div class="row controls"><button id=restart>New game</button><button id=gameReview>Review game</button><button id=returnLine hidden>‹ Back to review</button></div>
 <div id=notation></div>
 </div>
-<aside><div class=row><h1>Game review</h1><label class="push motion"><select id=motion aria-label="Piece animation speed"><option value=420>Slow</option><option value=280 selected>Medium</option><option value=150>Fast</option><option value=0>Off</option></select></label><button id=flip>⇅ Flip</button></div><p id=meta></p>
+<aside><div class=row><h1>Game review</h1><button id=motion class="push picker" value=280 aria-label="Piece animation speed" aria-haspopup=dialog></button><button id=flip>⇅ Flip</button></div><p id=meta></p>
 <section class=coach><div class=row><i data-icon=knight></i><h2 id=grade></h2><b class=push id=score></b></div><div id=best></div>
 <p id=tip></p><small id=danger hidden></small><button id=hint hidden></button>
 <small id=status></small><div id=track><div id=progress></div></div></section>
 <div class="row controls"><button id=branch>Play this line</button><button class=primary id=advance>Next →</button></div>
 <button id=resumeLine hidden>Resume variation</button>
-<div class=row><b>Moves</b><button id=errors class=push>Next mistake</button><select aria-label="Analysis speed" id=speed><option value=75>Quick</option><option value=450>Deep</option></select></div>
+<div class=row><b>Moves</b><button id=errors class=push>Next mistake</button><button aria-label="Analysis speed" id=speed class=picker value=75 aria-haspopup=dialog></button></div>
 <button id=evalChart aria-label="Evaluation graph. Tap a position to view it."><svg preserveAspectRatio=none viewBox="0 0 320 60"><path id=area fill="#e7efe9"/><path d="M0 30H320" stroke="#859294"/><g id=dots></g><path id=cursor stroke="#ff993d" stroke-width=2 /></svg></button>
 <div class=row id=accuracy></div>
 <div id=moves></div><nav><button id=start title="Start">|‹</button><button id=prev title="Previous">‹</button><button class=primary id=play title="Play or pause">▶</button><button id=next title="Next">›</button><button id=end title="End">›|</button></nav></aside></main>
@@ -109,15 +113,15 @@ header i{height:38px;width:38px}header .icon{width:28px;height:28px}
 #board .piece svg{display:block;width:100%;height:100%}
 #board .captured{transition:opacity calc(var(--glide,280ms)*.32) calc(var(--glide,280ms)*.48)}
 #board.instant .landing{animation:none}
-.motion{position:relative}
-.motion:before{content:'⇢';position:absolute;left:8px;top:50%;transform:translateY(-50%);pointer-events:none;color:var(--m);font-size:18px}
-#motion{padding:9px 4px 9px 27px;font-size:13px}
 @media(max-width:420px){aside h1{font-size:20px}aside>.row{gap:6px}}
-@media(max-width:350px){aside h1{font-size:17px}.motion:before{display:none}#motion{padding-left:4px}}
+@media(max-width:350px){aside h1{font-size:17px}}
 @media(max-width:370px){#profile{padding:12px 9px}#avatar{width:46px;height:46px}#avatar .icon{width:39px;height:39px}#games button{gap:6px;padding:13px 8px}#switch .icon{display:none}header{gap:7px}#open{padding:10px}}
 </style>
+<dialog id=options aria-labelledby=optionsTitle>
+<div class=sheetTitle><i id=optionsIcon></i><h2 id=optionsTitle></h2><button class=dismiss aria-label=Close data-icon=close></button></div>
+<div id=choices></div></dialog>
 <dialog id=setup aria-labelledby=setupTitle>
-<h2 id=setupTitle>Play Stockfish</h2><p>Practice offline with optional hints.</p>
+<div class=sheetTitle><i data-icon=knight></i><h2 id=setupTitle>Play Stockfish</h2><button class=dismiss aria-label=Close data-icon=close></button></div><p>Practice offline with optional hints.</p>
 <fieldset id=side><legend>Play as</legend><div>
 <label><input type=radio name=color value=w checked><span><svg viewBox="-2 -2 44 44" aria-hidden=true><use href="standard.svg#wn"/></svg>White</span></label>
 <label><input type=radio name=color value=b><span><svg viewBox="-2 -2 44 44" aria-hidden=true><use href="standard.svg#bn"/></svg>Black</span></label>
@@ -130,19 +134,17 @@ header i{height:38px;width:38px}header .icon{width:28px;height:28px}
 </div>
 <p id=replaceNote hidden>Starting a new game will replace your saved practice game.</p>
 <div class="row controls"><button id=cancelGame>Cancel</button><button class=primary id=startGame>Start game</button></div></dialog>
-<dialog id=promotion aria-labelledby=promoTitle><h2 id=promoTitle>Promote pawn</h2><div class=controls><button value=q>Queen</button><button value=r>Rook</button><button value=b>Bishop</button><button value=n>Knight</button></div></dialog>
+<dialog id=promotion aria-labelledby=promoTitle>
+<div class=sheetTitle><i data-icon=knight></i><h2 id=promoTitle>Promote pawn</h2><button class=dismiss aria-label=Close data-icon=close></button></div>
+<p id=promoDetail></p><div class=controls><button value=q>Queen</button><button value=r>Rook</button><button value=b>Bishop</button><button value=n>Knight</button></div></dialog>
 <style>
 #practice{display:flex;align-items:center;gap:12px;width:100%;padding:13px 16px;background:var(--m);color:#112d25;font-size:16px;border-radius:14px;margin-bottom:14px}
 #practice i:last-child{margin-left:auto}#practice i:first-child .icon{width:26px;height:26px}
 #practicePanel,.practice aside,.practice #bar{display:none}
-.practice #bestNow{display:none}
+.practice #bestTools,body:not(.practice) #practiceMotion{display:none}
 .belowBoard{gap:6px;min-width:0}
 #bottomP{min-width:0;overflow:hidden;white-space:nowrap}
 #bottomP:before{flex-shrink:0}
-#bestNow{flex:none;font-size:13px;margin:4px 0 4px auto;padding:10px 11px;color:#b8c8ce}
-#bestNow[aria-pressed=true]{color:var(--m);background:#203a34}
-#bestNow[aria-pressed=true][data-reply=true]{color:#ffc1b5;background:#482629}
-#bestNow:disabled{color:#a6b2bd;background:transparent;cursor:default}
 .practice #practicePanel{display:flex;flex-direction:column;gap:12px;padding-top:10px}
 .practice #board{touch-action:none;user-select:none;cursor:pointer}
 .practice #board>*{pointer-events:none}
@@ -150,7 +152,7 @@ header i{height:38px;width:38px}header .icon{width:28px;height:28px}
 #ask{flex:1.45}#practicePanel button:disabled{opacity:.48;cursor:default}
 #advice{color:#dae6e3;font-size:14px;margin-top:6px}
 .turnRow{min-height:40px;justify-content:space-between}
-#applyHint,#retryEngine{background:#35564f;color:var(--m);white-space:nowrap}
+#hideHint,#retryEngine{background:#35564f;color:var(--m);white-space:nowrap}
 #notation{color:#bacacb;font-size:14px;line-height:1.7;max-height:92px;overflow:auto;padding:0 4px}
 #setup label{display:flex;align-items:center;justify-content:space-between;font-weight:600}
 #setup .row{margin-bottom:0}
@@ -191,4 +193,4 @@ header i{height:38px;width:38px}header .icon{width:28px;height:28px}
 @media(max-width:370px){.controls button{font-size:13px}#practicePanel .row{gap:5px}}
 </style>
 <link rel=stylesheet href=library.css>
-<script type=module src=app.js?v=29></script>
+<script type=module src=app.js?v=30></script>

@@ -7,7 +7,7 @@ Developed by [@abiboe](https://github.com/abiboe) · Android 8+ with a modern We
 <p>
   <img src="docs/images/history.png" alt="Sample profile with rating trends, scores and review actions" width="30%" valign="top">
   <img src="docs/images/review.png" alt="A blunder, the reply on the board and the evaluation history" width="30%" valign="top">
-  <img src="docs/images/practice.png" alt="Practice with a hint and adjustable opponent strength" width="30%" valign="top">
+  <img src="docs/images/practice.png" alt="Practice with an on-board suggestion and a Play button" width="30%" valign="top">
 </p>
 
 The screenshots use a fictional profile and local practice positions.
@@ -15,8 +15,9 @@ The screenshots use a fictional profile and local practice positions.
 ## Try it in a minute
 
 1. Install a [local Android build](docs/BUILD.md) and open **Knightly Test**. For an offline example, expand **Offline PGN review** and paste the game below.
-2. Step to **g4**. The red arrow shows Black's mating reply. Tap **Show … on board** to see the position before g4 and a better move for White.
-3. Tap **Play … ↗** to make the suggested move and continue against the engine. **Back to review** returns to the recorded game. Return to the same position and tap **Resume variation** to continue your line.
+2. Step to **g4**. The red arrow shows Black's mating reply. Tap **Try … instead** to see a better move for White before g4.
+3. Tap **Best move** and tap the same button again when it says **Play**. The variation starts with the recommended move. Make moves for both sides, or choose **Vs Stockfish** for automatic replies.
+4. Choose **Back to review** to return to the recorded game. **Resume variation** reopens the saved line at its starting position in review.
 
 ```pgn
 [White "White"]
@@ -30,7 +31,8 @@ The screenshots use a fictional profile and local practice positions.
 
 - **History** — Sync completed public Chess.com games by username, save multiple profiles, filter by format, favorite games and switch between compact rows and board previews.
 - **Review** — Compare the move you played with a stronger alternative. See captures, material balance, a move grade, an evaluation graph and accuracy for each side.
-- **Practice** — Choose White, Black or Random, adjust strength while playing, request a hint, undo your last turn or review the practice game. A separate saved variation lets you explore a different continuation.
+- **Practice** — Choose a side and strength before starting. Request a hint, undo your last turn or review the practice game.
+- **Variations** — Try any legal move from review. Inspect the evaluation, follow Stockfish's suggested continuation and step through your own line.
 - **On-device engine** — Full Stockfish 19 in a single-threaded WebAssembly worker. No cloud engine or Chess.com password is required. The app has no connection to live play.
 
 ## Build from source

@@ -102,3 +102,71 @@
  .filters button{padding:9px;font-size:12px}
  .signature{font-size:10px}
 }
+
+/* Shared sheets and board controls */
+dialog{padding:20px;width:min(420px,calc(100% - 28px));border-radius:22px;box-shadow:0 18px 65px #0008}
+dialog::backdrop{background:#04090dc4}
+dialog p{line-height:1.5}
+dialog>:last-child{margin-bottom:0}
+.sheetTitle{display:flex;align-items:center;gap:11px;margin-bottom:10px}
+.sheetTitle h2{font-size:20px;letter-spacing:-.6px;color:#f1f8f6}
+.sheetTitle i,.dismiss,#arrows{display:grid;place-items:center;padding:0;width:38px;height:38px}
+.sheetTitle i{color:var(--m);background:#26443d;border-radius:12px}
+.dismiss{margin-left:auto;border-radius:50%;color:#d3dedc}
+#choices{display:grid;gap:8px;margin-top:18px}
+#choices button{display:grid;text-align:left;grid-template-columns:1fr auto;gap:3px 10px;padding:13px 16px;border-radius:14px;border:1px solid #364149;font-size:16px}
+#choices small{grid-area:2/1;font-weight:450}
+#choices .icon{grid-area:1/2/3;align-self:center;visibility:hidden}
+#choices [aria-pressed=true]{background:#203e36;color:var(--m);border-color:var(--m)}
+#choices [aria-pressed=true] .icon{visibility:visible}
+#choices [aria-pressed=true] small{color:#c3dcd6}
+#promotion .controls button{display:grid;justify-items:center;gap:5px}
+#promotion .controls svg{width:48px;height:48px;filter:drop-shadow(0 1px 1px #ffffff80)}
+#promotion .controls button:first-child{background:#294e43;color:var(--m)}
+input::file-selector-button{background:#334440;border:none;color:var(--m);border-radius:8px;padding:9px;margin-right:12px}
+.picker{display:inline-flex;align-items:center;gap:5px;padding:10px 8px;font-size:13px}
+.picker .icon{width:16px;height:16px;color:var(--m)}
+.picker .icon:last-child{width:13px;color:#c3ccd1}
+#practiceMotion{margin-block:4px}
+.belowBoard>div:first-child{min-width:0}
+#bestTools{display:flex;align-items:center;flex:none;gap:4px;margin-block:5px}
+#arrows{color:var(--m);height:42px}
+#arrows[aria-pressed=false]{color:#a2afba}
+#bestNow{min-height:42px;min-width:clamp(137px,44vw,185px);padding:8px;font-size:13px;background:#203e36;color:var(--m);touch-action:manipulation}
+#bestNow[data-reply=true]{background:#482629;color:#ffc1b5}
+#bestNow[aria-pressed=true],#ask[aria-pressed=true]{background:var(--m);color:#102920;box-shadow:inset 0 0 0 2px #c9ffea}
+#bestNow:disabled{background:transparent;color:#a6b2bd}
+#ask{touch-action:manipulation}
+#ask:before,#bestNow[aria-pressed=true]:before{content:'★';margin-right:6px}
+#ask[aria-pressed=true]:before,#bestNow[aria-pressed=true]:before{content:'▶';font-size:12px}
+#board{touch-action:manipulation}
+#board:has(.selected) :is(i,.target,.mark){visibility:hidden}
+#board .destination{background:radial-gradient(circle,#153a32aa 25%,#fff8 26% 29%,transparent 30%)}
+#board .take{background:radial-gradient(circle,transparent 56%,#fff9 57% 59%,#153a32cc 60% 69%,transparent 70%)}
+.exploring #bar{display:flex}
+#practicePanel{min-width:0}
+#practicePanel section{padding:12px 15px}
+#practicePanel #advice{min-height:2.9em}
+#practicePanel #turn{font-size:18px;line-height:1.25}
+#linePanel{background:#1b232a;border:1px solid #334047;border-radius:14px;padding:12px 14px}
+#linePanel .row{gap:7px}
+#linePanel .icon{color:var(--m);display:block}
+#lineScore{padding:4px 9px;border-radius:7px;background:#e0f7ee;color:#152720;font-weight:700;font-variant-numeric:tabular-nums}
+#timeline{position:relative;display:flex;gap:6px;overflow-x:auto;padding:10px 0;scrollbar-width:thin}
+#timeline button{white-space:nowrap;color:#cfdcdd;padding:9px 12px}
+#timeline [aria-current=true],#mode [aria-pressed=true]{background:#2a5146;color:var(--m)}
+#continuation{font-size:13px;color:#bcd5cb;white-space:pre-wrap;line-height:1.6}
+#mode{padding:4px;border-radius:13px;background:#1b232a}
+#mode button{padding:9px;background:transparent;color:#b0bec6}
+#mode button[aria-pressed=true]{background:#2a5146;color:var(--m)}
+@media(max-width:390px){
+ .picker .icon:first-child{display:none}
+ aside>.row{gap:6px}
+ #bestNow{font-size:12px}
+ .exploring #practicePanel .controls button{font-size:12px;padding-inline:3px}
+ .exploring #ask:before{display:none}
+}
+@media(prefers-reduced-motion:no-preference){
+ dialog[open]{animation:sheet-in .16s ease-out}
+ @keyframes sheet-in{from{opacity:.2;transform:translateY(10px)}}
+}

@@ -24,7 +24,7 @@ The evaluation is always from White's perspective. Positive numbers favor White 
 | ? | Mistake |
 | ?? | Blunder |
 
-**Best move** below the board names the side to move and a recommendation for the displayed position. Tap it to hide or restore the arrow. Green suggests the next move. After an error, a red arrow shows a possible reply even if the opponent played something else. The dashed check line points to the king. The badge stays on the move being graded.
+**Best move** names the side to move and the recommendation for the displayed position. Tap once to preview, then tap **Play** in the same spot to enter a variation. The eye button hides or restores arrows. Green suggests the next move. After an error, a red arrow shows a possible reply even if the opponent played something else. The dashed check line points to the king. The badge stays on the move being graded.
 
 The captured pieces belong to the player who took them. A **+2** next to a player means that player has two more points of material on the board. Pawn = 1, knight or bishop = 3, rook = 5, queen = 9. The engine's positional evaluation can disagree with the material lead.
 
@@ -32,14 +32,18 @@ Use **Next**, the transport controls, a move in the list or a point on the graph
 
 ## Explore an alternative
 
-From the current position, **Play … ↗** plays the recommended move for the side to move. To correct a previous mistake instead, first choose **Show … on board**. This rewinds one move and shows the alternative. Tap **Play … ↗** there.
+To replace the move you just reviewed, choose **Try … instead**. Knightly rewinds one move and shows the suggested replacement. Tap **Explore … ↗** or tap **Best move** twice. To explore the next reply, skip the rewind. You can also tap a piece of the side to move and tap any marked destination to start your own variation.
 
-You now control the side that played the recommendation. Stockfish plays the other side. The line begins with the original position, including castling rights, the move number and en passant. Undo stops at the branch point. **Back to review** returns to the recorded game. **Resume variation** appears at the saved branch point. One variation is saved per reviewed game. Starting another variation for the same game replaces that line. Undoing the entire line clears it.
+**Both sides** pauses after every move. Stockfish evaluates the new position from White's perspective and shows a possible continuation below the move list. Play the next move yourself or tap **Best move** twice. **Back**, **Next** and the individual move buttons let you revisit positions. Playing from an earlier position replaces the later moves in this variation. **Vs Stockfish** lets the engine reply to your last move.
+
+The starting position keeps castling rights, the move number and en passant. **Back to review** returns to the recorded game. **Resume variation** appears at the branch point, including in the replacement preview. Knightly saves one variation per reviewed game. A new variation for that game replaces the previous one. Your practice save and recorded game stay separate.
+
+<img src="images/variation.png" width="320" alt="An alternative to g4 with a move timeline and Stockfish evaluation">
 
 ## Practice
 
-Pick a side and drag the strength slider in steps of 10. **Random** chooses your side once at the start. Changing the slider mid-game affects the next opponent search. Tap a piece and destination or drag it. Dots are legal moves and rings are captures. Choose a promotion piece on the last rank.
+Pick a side and drag the strength slider in steps of 10 before starting. **Random** chooses your side once. The level stays fixed for the match. Tap a piece and destination or drag it. Dots show legal moves and rings show captures in practice, review and variations. Choose a promotion piece on the last rank.
 
-A quick engine check grades your move as you play. **Best move** is optional. You can play the suggestion, dismiss the hint or choose another legal move. **Undo** includes the reply if the opponent has already moved. **My games** leaves the ordinary practice game saved. Starting a new one replaces that save. **Review game** analyzes the moves played so far.
+A quick engine check grades your move as you play. Tap **Best move** once for an arrow and explanation. Tap again to play it, even while the engine is thinking. **Hide hint** cancels a pending suggestion. You can also play another legal move. **Undo** includes the reply if the opponent has already moved. **My games** leaves the ordinary practice game saved. Starting a new one replaces that save. **Review game** analyzes the moves played so far.
 
 The displayed strength is a training target. Settings below 1320 are simulated. **3200+ · Max** removes the strength limit, with two seconds for the engine to search. This is not a measured human rating. See [how the engine works](ARCHITECTURE.md).
