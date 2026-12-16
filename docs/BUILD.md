@@ -1,0 +1,94 @@
+# Build, test and install Knightly
+
+## 1. Prepare a checkout
+
+Use Git, Node.js 24 with npm and a Chromium browser. Run commands from the project root. The repository contains source and a lockfile. The first installation needs an internet connection. Allow space for the engine package, the 99 MB WebAssembly module and Android build outputs.
+
+```sh
+git clone https://github.com/abiboe/Knightly.git
+cd Knightly
+npm ci --ignore-scripts
+npm run engine
+```
+
+The engine script reads two files from the pinned npm package and verifies their SHA-256 hashes before copying them to `knight/dist`. If a checksum fails, check the dependency version and lockfile. Do not substitute the Lite worker or rename a different engine to bypass verification.
+
+## 2. Run tests
+
+`npm test` prepares the engine automatically. It runs synthetic tests in jsdom and then opens Chromium through Playwright. If you have a compatible Chromium executable, point CHROME_BIN to it. Alternatively, install the browser for the pinned Playwright version.
+
+```sh
+npx playwright-core install chromium
+npm test
+```
+
+PowerShell example for an existing Chrome installation and an optional real archive check. Replace the example username with a public profile that has at least one completed standard game.
+
+```powershell
+$env:CHROME_BIN = "$env:ProgramFiles\Google\Chrome\Application\chrome.exe"
+$env:KNIGHTLY_PLAYER = "your-public-username"
+$env:KNIGHTLY_SCREENSHOTS = "1"
+npm test
+Remove-Item Env:KNIGHTLY_PLAYER
+Remove-Item Env:KNIGHTLY_SCREENSHOTS
+```
+
+The browser test serves only the app assets on a temporary loopback port and closes it on exit. Without KNIGHTLY_PLAYER it needs no Chess.com requests. A live run can generate many requests for a long history. The first request downloads each available month, then a reload exercises incremental sync and a simulated offline reload checks the cache. Screenshots go in the ignored `evidence/` directory. Inspect them before sharing.
+
+| Check | What success means |
+| --- | --- |
+| `node check.cjs` after engine preparation | Synthetic archive recovery, scores, grade cutoffs, profiles and cached data behave as expected |
+| `npm test` | Full engine identifies itself in a real worker. Practice, hint, move grading, branching, undo, capture, replay, promotion, mate and animation checks pass |
+| Live archive run | All expected months are present, offline replay works, scores replace Review, and repeated cached opens stay below the diagnostic threshold |
+| Android smoke test | The installed WebView can load the full worker, accept touch input, store game data and return from a variation |
+
+The desktop suite cannot prove device memory use, Android frame delivery, speaker output or USB installation.
+
+## 3. Build on Windows
+
+Use PowerShell, JDK 21 on PATH, Android SDK Platform-Tools, Build-Tools 37.0.0 and the platform directory `platforms/android-37.0` with android.jar. The manifest targets API 35 and requires API 26 or later. The phone also needs a current Android System WebView with WebAssembly support. Use `-Platform` and `-BuildTools` for other installed SDK directory names.
+
+The build uses an existing Android debug keystore. If Android Studio has not created one yet, generate one **only if absent**. The well-known Android debug password below is for local testing only.
+
+```powershell
+$env:ANDROID_HOME = "$env:LOCALAPPDATA\Android\Sdk"
+$keystore = "$HOME\.android\debug.keystore"
+if (!(Test-Path $keystore)) {
+    New-Item -ItemType Directory -Force "$HOME\.android" | Out-Null
+    keytool -genkeypair -keystore $keystore -storepass android -keypass android -alias androiddebugkey -keyalg RSA -keysize 2048 -validity 10000 -dname "CN=Android Debug,O=Android,C=US"
+}
+npm run engine
+.\android\build-debug.ps1 -Sdk $env:ANDROID_HOME
+Get-FileHash .\android\Knightly-Test.apk -Algorithm SHA256
+```
+
+This script compiles Main.java, converts classes to DEX, packages the web assets, aligns and signs the APK, verifies signing and prints a hash. Intermediate files are created under `android/build/`. The APK is `android/Knightly-Test.apk`. Debug package **app.knightly.av.review.debug** installs beside the original **app.knightly.av.review**. The original release key is not in this repository.
+
+## 4. Test on your Android phone
+
+Unlock the phone, connect it by USB and accept the debugging prompt for the intended computer. Check the device list before installing. Approve any on-device installation prompt.
+
+```powershell
+$adb = "$env:ANDROID_HOME\platform-tools\adb.exe"
+& $adb devices -l
+& $adb -d install -r .\android\Knightly-Test.apk
+& $adb -d shell 'sha256sum $(pm path app.knightly.av.review.debug | cut -d: -f2)'
+& $adb -d shell am start -W -n app.knightly.av.review.debug/app.knightly.av.review.Main --ez measure true
+```
+
+Compare the installed SHA-256 with the build hash. Check the example in the [README](../README.md), tap and drag pieces, check the star, return from a variation, switch profiles and reopen after going offline. Check captures, material, animation speed and mute. Review and practice a few moves at Max before checking memory.
+
+```powershell
+& $adb -d shell dumpsys meminfo app.knightly.av.review.debug
+& $adb -d logcat -d -s KnightlyTiming:D
+```
+
+The memory command reports the app process. A separate WebView renderer can hold substantial additional memory. A KnightlyTiming line gives the in-memory score hit flag, then milliseconds for the click handler, the next frame callback and a task from that callback. It estimates responsiveness. It cannot measure physical screen latency. KnightlyMotion prints the chosen duration and distinct sampled positions for up to three slides when measurement is enabled.
+
+## Troubleshooting
+
+- **Missing engine or unexpected checksum** — run a clean npm install from the lockfile and prepare the engine. Verify the APK contains both stockfish-19-single files.
+- **Worker unavailable** — ensure Android System WebView is current, check available memory and reopen the game. Test the same PGN in Chromium to isolate Android behavior.
+- **Signature mismatch** — sign the update with the same debug keystore used for the installed test app. Uninstalling or clearing storage loses local data.
+- **Sync interrupted** — check the public username, network access and any partial-history message. A timeout or server error receives one retry. After rate limiting, wait before refreshing. A cached month may be older than the public archive.
+- **Motion missing** — check the in-app animation speed and the device's reduced-motion setting. A jump across several moves intentionally loads the position directly.

@@ -1,0 +1,104 @@
+.signature{display:block;font-size:11px;font-weight:500;letter-spacing:.1px;line-height:1.2}
+.signature em{color:var(--m);font-weight:700;font-style:normal}
+.review .signature{display:none}
+#profile{border-radius:16px;padding:14px 16px;background:linear-gradient(118deg,#203e39,#17262b 76%)}
+#bio{margin:8px 0 0;color:#d5ddeb}
+#stats{border:0;padding:0;grid-template-columns:1fr 1fr;gap:8px;margin:9px 0}
+.rapid{--tone:#78e4ad}.blitz{--tone:#ffd465}.bullet{--tone:#ff976e}.daily{--tone:#8dbbff}
+#stats button{display:grid;position:relative;text-align:left;grid-template-columns:1fr auto;align-items:end;color:var(--tone);background:#1b242b;border:1px solid #29343c;border-radius:13px;padding:10px 12px;min-width:0;overflow:hidden}
+#stats button[aria-pressed=true]{border-color:currentColor}
+.formatTitle{grid-column:1/-1;display:flex;gap:5px;align-items:center;font-size:13px}
+#stats .icon{width:17px;height:17px}
+#stats strong{font-size:22px;letter-spacing:-.5px;margin-top:2px}
+#stats svg:not(.icon){position:absolute;width:44%;height:30px;bottom:0;right:0}
+#stats small{position:absolute;right:10px;top:9px;color:var(--tone);font-size:12px}
+#stats .down{color:#ff9b90}
+#total{color:var(--m);font-size:16px}
+#library .filters{margin:0 0 10px;gap:8px}
+.filters button{font-size:13px;font-weight:600;padding:10px 12px;color:#d3dfe5;background:#202931}
+#favorites{display:flex;align-items:center;gap:6px}
+.filters .icon{width:16px;height:16px}
+.filters [aria-pressed=true]{color:var(--m);background:#243c39}
+#columns{display:flex;margin:4px 0 7px;color:#a9b8c1;font-size:11px;align-items:center;padding:0 43px 0 55px}
+#columns span:first-child{flex:1}
+#columns span:last-child{width:68px;text-align:center}
+#games .gameRow{display:flex;align-items:stretch;background:#1b2229;border-bottom:1px solid #303940;overflow:hidden}
+#games .gameRow:nth-child(even){background:#171e24}
+.gameRow:first-child{border-radius:14px 14px 0 0}
+.gameRow:last-child{border-radius:0 0 14px 14px}
+#games .gameRow button{background:transparent;border:0;margin:0;border-radius:0}
+#games .gameRow button:hover{background:#ffffff08}
+#games button.gameOpen{display:grid;grid-template-columns:39px minmax(0,1fr) 33px 66px;grid-template-areas:"clock names points scores" "clock meta meta meta";gap:6px 2px;padding:11px 0 10px 8px;flex:1;min-width:0;align-items:center;font-variant-numeric:tabular-nums}
+.gameRow .clock{grid-area:clock;display:grid;justify-items:center;color:var(--tone);gap:4px;margin-right:5px}
+#games .clock small{color:inherit;font-size:10px;white-space:nowrap}
+#games .names{grid-area:names;padding-left:5px}
+#games .name{display:flex;align-items:center;gap:6px}
+#games .name:before{content:"";width:9px;height:9px;flex:none;border:1px solid #78858e;background:#101419;border-radius:2px}
+#games .name.white:before{background:#f0f5f1}
+#games .handle{flex:0 1 auto;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-size:14px}
+#games .elo{font-size:12px;color:#a4b3bf;font-weight:500}
+.points{grid-area:points}
+#games .scores{grid-area:scores;font-size:13px}
+#games .scores,#games .points{text-align:center}
+#games .points span,#games .scores span,.name{display:block;line-height:24px;height:24px}
+#games .won,#games .Win{color:var(--m)}
+#games .Loss{color:#ff9486}
+#games .scores .reviewTag{display:block;color:var(--m);background:#25443e;font-size:12px;border-radius:8px;line-height:32px;height:32px;max-width:62px;margin:auto}
+#games span.rowMeta{grid-area:meta;display:flex;gap:9px;color:#aab9c4;font-weight:500;font-size:11px;padding-left:5px;align-items:center}
+#games .rowMeta span{flex:none;font-weight:700}
+#games .gameRow button.favorite{color:#95a6af;width:41px;padding:0;justify-content:center;flex:none}
+#games .favorite .icon{width:18px}
+#games .gameRow .favorite[aria-pressed=true],#favorites[aria-pressed=true]{color:#ff8ba5}
+#trendLabel{display:block;text-align:center;font-size:11px}
+#resumeLine{color:var(--m)}
+[aria-pressed=true].favorite svg,#favorites[aria-pressed=true] svg{fill:currentColor}
+#games.boards .gameOpen:has(.mini){grid-template-columns:72px minmax(0,1fr) 26px 60px;grid-template-areas:"mini names points scores" "mini meta meta meta" "clock opening opening opening"}
+.mini{grid-area:mini;position:relative;display:block;border-radius:4px;overflow:hidden;aspect-ratio:1;width:100%;background:conic-gradient(#66968a 25%,#e2eee2 0 50%,#66968a 0 75%,#e2eee2 0) 0 0/25% 25%}
+.mini svg{position:absolute;width:12.5%;height:12.5%}
+#games.boards .clock{display:flex;justify-content:center}
+.boards .clock .icon{width:14px;height:14px}
+#games .opening{grid-area:opening;white-space:nowrap;text-overflow:ellipsis;overflow:hidden;font-size:11px;color:#c4d0d6;font-weight:500;padding-left:5px}
+#games .gameOpen:has(.opening):not(:has(.mini)){grid-template-areas:"clock names points scores" "clock meta meta meta" "opening opening opening opening"}
+#games.boards .elo{font-size:10px}
+#games.boards .handle{font-size:12px}
+#message{font-size:12px}
+#home #more{color:var(--m);background:#202931}
+.sideRow .taken{margin-left:auto}
+.belowBoard>div{min-width:0}
+.taken{font:17px/1.1 serif;color:#edf4eb;letter-spacing:-3px;white-space:nowrap}
+.taken b{font:600 12px system-ui;letter-spacing:0;color:var(--m);padding-left:7px}
+#bottomTaken:not(:empty){margin-top:-4px;margin-bottom:4px}
+#board .mark.Best b,#board .mark.Good b{color:#fff;background:#408a33}
+#board .mark.Book b{background:#9a673d}
+#feedback{color:var(--m);font-size:14px;font-weight:700}
+#feedback[data-grade=Mistake],#feedback[data-grade=Blunder]{color:#ff9c8e}
+#feedback[data-grade=Inaccuracy]{color:#ffd373}
+.coach{background:#20332f;border-left:3px solid var(--m)}
+.coach .row i{display:grid;place-items:center;width:30px;height:30px;color:#182922;background:var(--m);border-radius:50%}
+#score{background:#151f21;padding:3px 8px;border-radius:6px;font-size:14px}
+#best{margin-top:6px}
+#branch{background:#28493f;color:var(--m)}
+#branch:disabled,#advance:disabled{opacity:.55}
+#evalChart{padding:0;background:#323c46;display:block;height:54px;overflow:hidden}
+#evalChart svg{width:100%;height:100%;display:block}
+#dots .Best{fill:#68b650}#dots .Inaccuracy{fill:#f4b621}#dots .Mistake{fill:#fb7e30}#dots .Blunder{fill:#ee4842}
+#accuracy{color:#cbdbdf;font-size:13px;white-space:pre-wrap;justify-content:center;font-weight:600}
+#accuracy:empty{display:none}
+#moves button{display:flex;align-items:center;gap:6px}
+#moves button[data-mark]:not([data-mark=""]):before{content:attr(data-mark);display:grid;place-items:center;font:bold 11px system-ui;background:var(--grade,#4b8358);color:white;border-radius:50%;width:18px;height:18px;flex:none}
+#moves [data-grade=Inaccuracy]{--grade:#b57800}
+#moves [data-grade=Mistake]{--grade:#ce590d}
+#moves [data-grade=Blunder]{--grade:#ce3131}
+#moves [data-grade="Book move"]{--grade:#aa7341}
+#moves [data-grade="Best move"]{--grade:#478924}
+@media(max-width:370px){
+ #games button.gameOpen{grid-template-columns:33px minmax(0,1fr) 22px 56px;padding-left:4px}
+ #games .gameRow button.favorite{width:32px}
+ #games .handle{font-size:12px}
+ #games .rowMeta{font-size:10px}
+ #games.boards .gameOpen:has(.mini){grid-template-columns:52px minmax(0,1fr) 20px 53px}
+ #games .name{gap:4px}
+ #columns{padding:0 29px 0 42px}
+ .filters button{padding:9px;font-size:12px}
+ .signature{font-size:10px}
+}

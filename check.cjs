@@ -3,23 +3,44 @@ const w=new JSDOM(fs.readFileSync('knight/dist/index.html','utf8'),{url:'https:/
 w.addEventListener('error',()=>{process.exitCode=1})
 w.Chess=Chess;w.indexedDB=require('fake-indexeddb').indexedDB;w.Worker=class{postMessage(){}terminate(){}};w.scrollTo=()=>{}
 w.fetch=async url=>({ok:true,json:async()=>url.endsWith('archives')?{archives:['2025/01','2025/02','2025/03','2025/04']}:url.endsWith('stats')?{chess_blitz:{last:{rating:1400}}}:{games:Array.from({length:11},(_,i)=>({white:{username:'user',result:'win'},black:{username:'other'+i,rating:1210},time_class:'blitz',end_time:1700000000+i,pgn:'[White "user"]\n[Black "other"]\n\n1. e4 e5 2. Nf3',rules:'chess'}))}})
-w.eval(fs.readFileSync('knight/dist/practice.js','utf8').replace('export function','function')+'\n'+fs.readFileSync('knight/dist/app.js','utf8').replace(/^import .*/gm,'')+`
+w.eval(['library','practice','app'].map(name=>fs.readFileSync('knight/dist/'+name+'.js','utf8').replaceAll('export function','function').replace(/^import .*/gm,'')).join('\n')+`
 window.sync=sync
+window.testAccuracy=estimateAccuracy
+window.testLibrary=library
 window.scoreFixture=loss=>{
  vals=[{cp:0,move:'d2d4',san:'d4'},{cp:-loss,move:'e7e5',san:'e5'}]
  graded=0;faults=0;done=2;draw(1)
 }`)
 let el=id=>w.document.getElementById(id)
 ;(async()=>{
+ const mock=w.fetch
+ let attempts=0
+ w.fetch=async url=>{
+  if(url.endsWith('/games/2025/02')&&attempts++===0)throw new w.DOMException('Timed out','AbortError')
+  return mock(url)
+ }
  await w.sync('user')
+ assert.equal(attempts,2)
  console.log(el('message').textContent)
  assert.equal(el('games').children.length,30)
+ const sample={id:'sample',supported:true,accuracies:{white:98.3,black:71},name:'guest',white:{username:'one'},black:{username:'two'},result:'Win',end:1700000000}
+ const {row}=w.testLibrary.card(sample)
+ assert.deepEqual([...row.querySelectorAll('.percent')].map(e=>e.textContent),['98.3','71'])
+ const local={...sample,id:'local',accuracies:null}
+ const before=w.testLibrary.card(local)
+ assert.equal(before.row.querySelector('.reviewTag').textContent,'Review')
+ const plies=[{lan:'e2e4',color:'w'},{lan:'b8c6',color:'b'}]
+ const scores=[{cp:0,move:'e2e4'},{cp:0,move:'e7e5'},{cp:250}]
+ assert.deepEqual([...w.testAccuracy(plies,scores)],[100,36.8])
+ w.testLibrary.store(local,plies,scores,450)
+ w.testLibrary.store(local,plies,[{cp:0},{cp:0},{cp:0}],75)
+ assert.deepEqual([...w.testLibrary.card(local).row.querySelectorAll('.percent')].map(e=>e.textContent),['≈100','≈36.8'])
  el('more').click()
  assert.equal(el('games').children.length,44)
  el('search').value='other3'
  el('search').oninput()
  assert.equal(el('games').children.length,4)
- el('games').firstChild.click()
+ el('games').querySelector('.gameOpen').click()
  assert(w.document.body.classList.contains('review'))
  for(const [loss,grade,mark] of [[50,'Inaccuracy','?!'],[100,'Mistake','?'],[200,'Blunder','??']]){
   w.scoreFixture(loss)
@@ -32,7 +53,7 @@ let el=id=>w.document.getElementById(id)
   assert(w.document.querySelector('.suggestion'))
  }
  w.scoreFixture(49)
- assert(!w.document.querySelector('.mark,.reply,.target'))
+ assert(!w.document.querySelector('.mark.Mistake,.mark.Blunder,.mark.Inaccuracy,.reply,.target'))
  el('open').click()
  el('switch').click()
  assert.equal(w.localStorage.getItem('player'),'')

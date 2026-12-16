@@ -9,20 +9,60 @@ export function setupPractice(ui){
  }
  function showStrength(input,output,value){
   input.value=value
-  const text=value===3200?'Full · 3200':value<1320?'≈ '+value:String(value)
+  const text=value===3200?'3200+ · Max':value<1320?'≈ '+value:String(value)
   say(output,text)
   input.setAttribute('aria-valuetext',value===3200?'3200, full strength':'About '+value)
  }
  let game,side,level,flipped,moves=[],selected='',hint=null,pointer=null
  let engine,ready=false,job=null,timeout,failed=false
+ let branch=null,feedback=null
  const active=()=>document.body.classList.contains('practice')
  const myTurn=()=>active()&&game.turn()===side&&!game.isGameOver()
- const playerNames=()=>side==='w'?['You','Stockfish 19 Lite']:['Stockfish 19 Lite','You']
+ const playerNames=()=>side==='w'?['You','Stockfish 19']:['Stockfish 19','You']
  const lastMove=()=>moves[moves.length-1]
 
  function persist(){
+  if(branch){branch.save({side,level,moves:moves.map(m=>m.lan)});return}
   remember(storageKey,JSON.stringify({side,level,moves:moves.map(m=>m.lan)}))
   say('practiceTitle','Resume Stockfish game')
+ }
+ function clearGrade(){
+  feedback=null
+  $('feedback').hidden=true
+ }
+ function showGrade(){
+  if(!feedback)return
+  const {played,grade,detail}=feedback
+  say('feedback',played.san+' · '+grade+(detail?' · '+detail:''))
+  $('feedback').hidden=false
+  $('feedback').dataset.grade=grade
+  if(lastMove()===played||game.get(played.to)?.color===side)ui.gradeBadge(played,grade)
+ }
+ function gradeSearch(fen){
+  job.score=null
+  engine.postMessage('setoption name MultiPV value 1')
+  engine.postMessage('setoption name UCI_LimitStrength value false')
+  engine.postMessage('position fen '+fen)
+  engine.postMessage('go depth 7 movetime 160')
+ }
+ function gradeResponse(data){
+  const played=job.grading
+  const result=data.match(/score (cp|mate) (-?\d+)/)
+  if(result)job.score=result[1]==='cp'?Number(result[2]):Math.sign(Number(result[2]))*10000
+  if(!data.startsWith('bestmove '))return
+  if(job.score!==null){
+   if(job.before===undefined){
+    job.before=job.score
+    job.best=data.split(' ')[1]
+    if(job.best!==played.lan){gradeSearch(played.after);return}
+   }
+   // Engine scores use the side to move, which changes after the move.
+   feedback={played,grade:ui.gradeMove(job.best,played.lan,job.before+job.score),
+    detail:job.best===played.lan?'':'Best was '+new Chess(played.before).move(job.best).san}
+   showGrade()
+  }
+  job.grading=null
+  sendSearch()
  }
  function stopEngine(){
   clearTimeout(timeout)
@@ -47,32 +87,34 @@ export function setupPractice(ui){
   return best
  }
  function sendSearch(){
+  if(job.grading){gradeSearch(job.grading.before);return}
   const {rating,hint}=job
   const limited=rating>=1320&&rating<3200
   engine.postMessage('setoption name Skill Level value 20')
   engine.postMessage('setoption name MultiPV value '+(rating<1320?8:1))
   engine.postMessage('setoption name UCI_LimitStrength value '+limited)
   if(limited)engine.postMessage('setoption name UCI_Elo value '+rating)
-  engine.postMessage('position startpos'+(moves.length?' moves '+moves.map(m=>m.lan).join(' '):''))
+  engine.postMessage((branch?'position fen '+branch.fen:'position startpos')+(moves.length?' moves '+moves.map(m=>m.lan).join(' '):''))
   if(rating<1320)engine.postMessage('go depth '+job.depth)
-  else engine.postMessage('go movetime '+(hint?420:Math.round(250+500*(rating-1320)/1880)))
+  else engine.postMessage('go movetime '+(hint?550:rating===3200?2000:Math.round(250+500*(rating-1320)/1880)))
  }
- function think(isHint){
+ function think(isHint,grading=null){
   if(job||!active()||game.isGameOver()||myTurn()!==isHint)return
   failed=false
   const rating=isHint?3200:level
-  job={hint:isHint,position:game.fen(),rating,depth:2+Math.floor((rating-250)/180),lines:[],
+  job={hint:isHint,grading,position:game.fen(),rating,depth:2+Math.floor((rating-250)/180),lines:[],
    earliest:performance.now()+Number($('motion').value)}
   status()
-  timeout=setTimeout(engineFailure,12000)
+  timeout=setTimeout(engineFailure,30000)
   if(ready){sendSearch();return}
   try{
-   const w=engine=new Worker('stockfish-19-lite-single.js')
+   const w=engine=new Worker('stockfish-19-single.js')
    w.onerror=()=>{if(engine===w)engineFailure()}
    w.onmessage=({data})=>{
     if(engine!==w||!job||!active())return
     if(data==='uciok'){w.postMessage('isready');return}
     if(data==='readyok'){ready=true;sendSearch();return}
+    if(job.grading){gradeResponse(data);return}
     if(job.rating<1320&&data.startsWith('info depth '+job.depth+' ')){
      const line=data.match(/ multipv (\d+) score (cp|mate) (-?\d+) .* pv (\S+)/)
      if(line)job.lines[Number(line[1])-1]={move:line[4],score:Number(line[3]),mate:line[2]==='mate'}
@@ -122,7 +164,7 @@ export function setupPractice(ui){
   $('applyHint').hidden=!hint
   if(hint)say('applyHint','Play '+hint.san)
   $('retryEngine').hidden=!failed
-  $('undo').disabled=moves.length<=(side==='b'?1:0)
+  $('undo').disabled=moves.length<=(branch?0:side==='b'?1:0)
   $('gameReview').disabled=!moves.length
  }
  function markers(){
@@ -142,25 +184,31 @@ export function setupPractice(ui){
   if(hint)arrow(hint.lan)
  }
  function display(delta){
-  paint(game,lastMove(),delta,playerNames(),flipped)
-  markers();status()
-  say('notation',moves.map((m,i)=>(i%2?'':(i/2+1)+'. ')+m.san).join('  '))
+  paint(game,lastMove(),delta,playerNames(),flipped,branch?[...branch.history,...moves]:moves)
+  markers();status();showGrade()
+  say('notation',(branch?'Variation · ':'')+moves.map((m,i)=>(m.color==='w'?m.before.split(' ')[5]+'. ':i===0?m.before.split(' ')[5]+'… ':'')+m.san).join('  '))
   $('notation').scrollTop=$('notation').scrollHeight
  }
- function commit(move){
+ function commit(move,knownBest=false){
   if(job)stopEngine()
+  if(game.turn()===side)clearGrade()
+  const assisted=knownBest||hint?.lan===move.lan
   const played=game.move(move.lan)
   moves.push(played);hint=null;selected='';failed=false
+  if(played.color===side&&(assisted||played.san.endsWith('#')))feedback={played,grade:'Best move'}
   persist();playSound(played);display(1)
   if(game.isGameOver())stopEngine()
-  else if(!myTurn())think(false)
+  else if(!myTurn())think(false,feedback?null:played)
  }
  function start(saved){
-  const next=new Chess()
+  const next=branch?new Chess(branch.fen):new Chess()
   const history=saved.moves.map(lan=>next.move(lan))
   if(!['w','b'].includes(saved.side))throw Error('Invalid practice settings')
-  stopEngine()
+  stopEngine();clearGrade()
   game=next;side=saved.side;level=strength(saved.level);flipped=side==='b'
+  $('restart').hidden=$('gameReview').hidden=!!branch
+  $('returnLine').hidden=!branch
+  say('open',branch?'‹ Review':'‹ My games')
   showStrength($('gameLevel'),'levelName',level)
   moves=history;hint=null;selected='';pointer=null
   board.replaceChildren()
@@ -169,7 +217,8 @@ export function setupPractice(ui){
   if(!myTurn()&&!game.isGameOver())think(false)
  }
  function leave(){
-  stopEngine();pointer=null
+  stopEngine();clearGrade();pointer=null
+  branch=null;say('open','‹ My games')
   document.body.classList.remove('practice')
   board.replaceChildren()
  }
@@ -199,7 +248,14 @@ export function setupPractice(ui){
  }
  $('cancelGame').onclick=()=>$('setup').close()
  $('restart').onclick=setup
- $('open').addEventListener('click',()=>{if(active())leave()},{capture:true})
+ $('open').addEventListener('click',event=>{
+  if(!active())return
+  if(!branch){leave();return}
+  event.stopImmediatePropagation()
+  const resume=branch.resume
+  leave();resume()
+ },{capture:true})
+ $('returnLine').onclick=()=>$('open').click()
  $('practiceFlip').onclick=()=>{flipped=!flipped;display(0)}
  $('retryEngine').onclick=()=>think(myTurn())
  $('ask').onclick=()=>{
@@ -209,7 +265,7 @@ export function setupPractice(ui){
  $('applyHint').onclick=()=>{if(hint&&myTurn())commit(hint)}
  $('undo').onclick=()=>{
   if($('undo').disabled)return
-  stopEngine();hint=null;selected=''
+  stopEngine();clearGrade();hint=null;selected=''
   let delta=0
   do{game.undo();moves.pop();delta--}while(moves.length&&game.turn()!==side)
   persist();display(delta)
@@ -287,4 +343,15 @@ export function setupPractice(ui){
    }
   }
  })
+ return (fen,history,move,variation,save,resume)=>{
+  branch={fen,history,resume,save}
+  if(variation){
+   try{start(variation);return}catch{branch=null;resume();return}
+  }
+  const saved=recall(storageKey)
+  let rating=level||800
+  try{if(saved)rating=strength(JSON.parse(saved).level)}catch{}
+  start({side:fen.split(' ')[1],level:rating,moves:[]})
+  commit(game.moves({verbose:true}).find(candidate=>candidate.lan===move),true)
+ }
 }

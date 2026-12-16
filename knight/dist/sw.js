@@ -1,5 +1,5 @@
-const key='knightly19-v9'
-self.oninstall=e=>e.waitUntil(caches.open(key).then(c=>c.addAll(['./','./index.html','./app.js?v=27','./practice.js','./chess.js','./standard.svg','./stockfish-19-lite-single.js','./stockfish-19-lite-single.wasm','./icon192.png','./icon512.png','./manifest.webmanifest'])))
+const key='knightly19-v10'
+self.oninstall=e=>e.waitUntil(caches.open(key).then(c=>c.addAll(['./','./index.html','./app.js?v=28','./library.js','./library.css','./practice.js','./chess.js','./standard.svg','./stockfish-19-single.js','./stockfish-19-single.wasm','./icon192.png','./icon512.png','./manifest.webmanifest'])))
 self.onfetch=e=>{if(new URL(e.request.url).origin===location.origin&&e.request.method==='GET')e.respondWith(fetch(e.request).catch(()=>caches.open(key).then(c=>c.match(e.request,{ignoreSearch:true}))))}
 
 

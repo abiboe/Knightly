@@ -35,7 +35,7 @@ public class Main extends Activity {
  if(url.startsWith("https://images.chesscomfiles.com/uploads/v1/user/") && !req.isForMainFrame())return null;
  String f=req.getUrl().getLastPathSegment();
  if(url.startsWith(base)&&f!=null&&f.matches("[a-zA-Z0-9._-]+")){
- String t=f.endsWith(".js")?"application/javascript":f.endsWith(".wasm")?"application/wasm":f.endsWith(".html")?"text/html":f.endsWith(".svg")?"image/svg+xml":f.endsWith(".png")?"image/png":f.endsWith(".webmanifest")?"application/manifest+json":"text/plain";
+ String t=f.endsWith(".css")?"text/css":f.endsWith(".js")?"application/javascript":f.endsWith(".wasm")?"application/wasm":f.endsWith(".html")?"text/html":f.endsWith(".svg")?"image/svg+xml":f.endsWith(".png")?"image/png":f.endsWith(".webmanifest")?"application/manifest+json":"text/plain";
  try{return new WebResourceResponse(t,t.startsWith("image/png")||t.endsWith("wasm")?null:"UTF-8",getAssets().open(f));}catch(IOException ignored){}
  }
  return new WebResourceResponse("text/plain","UTF-8",null);

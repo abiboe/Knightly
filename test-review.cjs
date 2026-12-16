@@ -4,9 +4,22 @@ const path = require('node:path')
 const fs = require('node:fs')
 
 async function main() {
+  if(process.env.KNIGHTLY_SCREENSHOTS)fs.mkdirSync('evidence',{recursive:true})
   const browser = await chromium.launch({ executablePath: process.env.CHROME_BIN })
+  const server=require('node:http').createServer((req,res)=>{
+    const name=req.url.split('?')[0]
+    const file=path.join(__dirname,'knight/dist',name)
+    if(!/^\/[\w-]+\.\w+$/.test(name)||!fs.existsSync(file)){
+      res.writeHead(404);res.end();return
+    }
+    const type={js:'application/javascript',wasm:'application/wasm',html:'text/html',css:'text/css',svg:'image/svg+xml',png:'image/png'}
+    res.writeHead(200,{'Content-Type':type[name.split('.').pop()]||'text/plain','Content-Length':fs.statSync(file).size})
+    fs.createReadStream(file).pipe(res)
+  })
   try {
+    await new Promise(resolve=>server.listen(0,'127.0.0.1',resolve))
     const page = await browser.newPage({
+      serviceWorkers:'block',
       viewport: { width: 400, height: 840 },
       userAgent: 'Knightly/1.1 (Android game review)'
     })
@@ -19,14 +32,15 @@ async function main() {
       if (m.type() === 'error') errors.push(m.text())
       if (m.text().startsWith('id name ')) engine.push(m.text())
     })
-    const origin = 'https://appassets.androidplatform.net'
+    const origin = 'http://127.0.0.1:'+server.address().port
     const username = process.env.KNIGHTLY_PLAYER
     let offline = false
     let fetched = 0, archives = 0
+    const monthURLs=new Set()
     page.on('response', response => {
       if (response.url().startsWith('https://api.chess.com/') && !response.ok()) console.log('Chess.com HTTP',response.status())
       if (response.url().startsWith('https://api.chess.com/') && response.ok()) {
-        if (/\/games\/\d{4}\/\d{2}$/.test(response.url())) fetched++
+        if (/\/games\/\d{4}\/\d{2}$/.test(response.url())) {fetched++;monthURLs.add(response.url())}
         if (response.url().endsWith('/archives')) archives++
       }
     })
@@ -36,9 +50,7 @@ async function main() {
           (url.pathname==='/pub/player/'+username || url.pathname.startsWith('/pub/player/' + username + '/'))) {
         return offline ? route.abort() : route.continue()
       }
-      const file = path.join(__dirname, 'knight/dist', path.basename(url.pathname))
-      if (url.origin !== origin || !fs.existsSync(file)) return route.abort()
-      return route.fulfill({ path: file })
+      return url.origin===origin?route.continue():route.abort()
     })
     await page.addInitScript(() => {
       window.tones=0
@@ -78,7 +90,7 @@ async function main() {
       const status = await page.innerText('#status')
       console.log(mode, Date.now() - start, 'ms', status, engine.at(-1), errors)
       assert.match(status, /complete/)
-      assert.match(engine.at(-1), /Stockfish 19/)
+      assert.match(engine.at(-1), /Stockfish 19 WASM/)
     }
     await complete('Quick')
     await page.click('#next')
@@ -156,6 +168,26 @@ async function main() {
     assert.equal(await page.innerText('#play'), '▶')
     await page.click('#flip')
     assert.equal(await page.innerText('#bottomP'), 'Black')
+    await page.click('#start')
+    const initial=await page.innerText('#bestNow')
+    await page.click('#branch')
+    await page.waitForSelector('#ask:enabled')
+    assert.match(await page.innerText('#feedback'),/Best move/)
+    assert.equal(await page.locator('#board .mark.Best').count(),1)
+    const variation=await page.innerText('#notation')
+    await page.click('#returnLine')
+    await page.click('#resumeLine')
+    assert.equal(await page.innerText('#notation'),variation)
+    await page.click('#undo')
+    assert.ok(await page.isDisabled('#undo'))
+    await page.click('#returnLine')
+    assert.equal(await page.innerText('#bestNow'),initial)
+    assert.equal(await page.evaluate(()=>localStorage.getItem('knightly-practice-v1')),null)
+    assert.equal(await page.innerText('#bottomP'),'Black')
+    await page.locator('#evalChart').click({position:{x:1,y:25}})
+    assert.equal(await page.innerText('#grade'),'Starting position')
+    await page.click('#advance')
+    assert.match(await page.innerText('#bestNow'),/Black/)
     await page.click('#open')
     await page.fill('textarea', '1. e4 d5 2. exd5 Qxd5')
     await page.click('#paste')
@@ -166,6 +198,7 @@ async function main() {
     assert.equal(await page.locator('#board .captured').count(), 1)
     await page.waitForSelector('#board .captured', {state:'detached'})
     assert.equal(await page.locator('#board svg').count(), 31)
+    assert.match(await page.innerText('#bottomTaken'),/\+1/)
     await page.click('#open')
     await page.fill('textarea','1. e4 e5 2. Nf3 Nc6 3. Bc4 Bc5 4. O-O')
     await page.click('#paste')
@@ -195,30 +228,48 @@ async function main() {
     await page.click('#sound')
     if (username) {
       const waitForSync = async () => {
-        await page.waitForFunction(() => /months$|try again|not found|refresh\./i.test(document.querySelector('#message').textContent) && !document.querySelector('#refresh').disabled, null, {timeout: 120000})
+        await page.waitForFunction(() => /months?$|try again|not found|refresh\./i.test(document.querySelector('#message').textContent) && !document.querySelector('#refresh').disabled, null, {timeout: 120000})
         const message = await page.innerText('#message')
         console.log(message, {archives, fetched})
-        assert.match(message, /^\d+ games · (Cached history · )?\d+ months$/)
+        assert.match(message, /^\d+ games · (Cached history · )?\d+ months?$/)
         return message
       }
       const start = Date.now()
       await page.fill('#user', username)
       await page.click('form button')
       page.on('requestfailed', req => { if (!offline) console.log('Request failure', req.failure()?.errorText) })
-      await page.waitForFunction(() => document.querySelector('#games button:enabled') ||
+      await page.waitForFunction(() => document.querySelector('#games .gameOpen:enabled') ||
         /try again|not found|refresh\./i.test(document.querySelector('#message').textContent), null, {timeout:40000})
-      if (!(await page.locator('#games button:enabled').count())) {
+      if (!(await page.locator('#games .gameOpen:enabled').count())) {
         throw Error(await page.innerText('#message') + ' ' + errors.join(', '))
       }
       console.log('First game visible', Date.now()-start, 'ms')
       const total = await waitForSync()
+      await page.click('#order')
+      assert.match(await page.innerText('#order'),/Oldest/)
+      await page.click('#order')
+      await page.click('#stats .bullet')
+      assert.equal(await page.locator('#stats .bullet').getAttribute('aria-pressed'),'true')
+      await page.click('#stats .bullet')
+      await page.locator('.favorite').first().click()
+      await page.click('#favorites')
+      assert.equal(await page.locator('.gameRow').count(),1)
+      await page.click('#layout')
+      assert.ok(await page.locator('.mini svg').count()>1)
+      await page.setViewportSize({width:320,height:720})
+      assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth))
+      await page.setViewportSize({width:400,height:840})
+      if(process.env.KNIGHTLY_SCREENSHOTS)await page.screenshot({path:'evidence/boards.png',fullPage:true})
+      await page.click('#layout')
+      await page.click('#favorites')
       if (process.env.KNIGHTLY_SCREENSHOTS) await page.screenshot({path:'evidence/profile.png'})
       assert.equal(await page.locator('#stats strong').count(),4)
       const ratings=await page.locator('#stats strong').allTextContents()
       assert.ok(ratings.some(r=>/^\d+$/.test(r)))
       assert.match(await page.innerText('#joined'),/^Joined /)
       console.log('Full sync', Date.now()-start, 'ms')
-      assert.equal(fetched, Number(total.split(' · ')[1].split(' ')[0]))
+      // An aborted response can have delivered headers before the retry succeeds.
+      assert.equal(monthURLs.size,Number(total.split(' · ')[1].split(' ')[0]))
       const months = fetched
       await page.reload()
       assert.equal(await waitForSync(), total)
@@ -229,7 +280,7 @@ async function main() {
       assert.equal(await waitForSync(), total.replace(' · ', ' · Cached history · '))
       assert.deepEqual(await page.locator('#stats strong').allTextContents(),ratings)
       const reviewStart = Date.now()
-      await page.locator('#games button:enabled').first().click()
+      await page.locator('#games .gameOpen:enabled').first().click()
       await page.selectOption('#motion','280')
       console.log('Cached game', await page.innerText('#meta'))
       await page.click('#play')
@@ -264,8 +315,10 @@ async function main() {
       }
       const count = engine.length
       await page.click('#open')
+      assert.equal(await page.locator('.gameRow').first().locator('.percent').count(),2)
+      if(process.env.KNIGHTLY_SCREENSHOTS)await page.locator('.gameRow').first().screenshot({path:'evidence/real-accuracy.png'})
       const reopen = Date.now()
-      await page.locator('#games button:enabled').first().click()
+      await page.locator('#games .gameOpen:enabled').first().click()
       await page.waitForFunction(() => document.querySelector('#status').textContent.includes('complete'))
       console.log('Reopen cached analysis', Date.now()-reopen, 'ms')
       assert.equal(engine.length, count)
@@ -276,7 +329,7 @@ async function main() {
           document.getElementById('open').click()
           await frame()
           await frame()
-          const b=document.querySelector('#games button:enabled')
+          const b=document.querySelector('#games .gameOpen:enabled')
           const start=performance.now()
           b.click()
           if(!document.getElementById('status').textContent.includes('complete'))throw Error('Score cache miss')
@@ -293,7 +346,7 @@ async function main() {
       }
       assert.ok(measurements.every(m=>m[1]<90))
       assert.equal(engine.length,count)
-      const firstGame=page.locator('#games button:enabled').first()
+      const firstGame=page.locator('#games .gameOpen:enabled').first()
       for(let i=0;i<12;i++){
         await page.click('#open')
         await firstGame.click()
@@ -306,6 +359,7 @@ async function main() {
     }
   } finally {
     await browser.close()
+    server.close()
   }
 }
 async function testPractice(page){
@@ -368,7 +422,8 @@ async function testPractice(page){
   assert.deepEqual((await state()).moves,[])
   await tap(4,4)
   await waitReply()
-  assert.equal((await commands()).at(-1),'go movetime 750')
+  assert.equal((await commands()).at(-1),'go movetime 2000')
+  assert.match(await page.innerText('#feedback'),/^e4 · /)
   assert.ok((await commands()).includes('setoption name MultiPV value 1'))
   assert.ok((await commands()).includes('setoption name UCI_LimitStrength value false'))
   await page.press('#gameLevel','ArrowLeft')
@@ -397,7 +452,7 @@ async function testPractice(page){
   await page.click('#ask')
   await page.waitForSelector('#applyHint:visible')
   assert.ok((await commands()).includes('setoption name UCI_LimitStrength value false'))
-  assert.equal((await commands()).at(-1),'go movetime 420')
+  assert.equal((await commands()).at(-1),'go movetime 550')
   await page.click('#ask')
   assert.equal(await page.locator('#board i').count(),0)
   await page.click('#practiceFlip')

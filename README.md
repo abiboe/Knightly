@@ -1,45 +1,63 @@
-# Knightly for Android
+# Knightly
 
-The original signed release is `android/Knightly-1.1.apk` (app.knightly.av.review). The edited app is `android/Knightly-Test.apk` (app.knightly.av.review.debug). It has a separate local profile store. Keep the original installed. The handoff did not include its private release key.
+**Review a finished chess game, try a better move, and play out the alternative against Stockfish 19.**
 
-## Play Stockfish
+Developed by [@abiboe](https://github.com/abiboe) · Android 8+ with a modern WebView · GPLv3
 
-Choose **Play Stockfish** on the home screen, select White, Black or Random and drag **Opponent strength** between 250 and 3200 in steps of 10. You can adjust it during play. Changes apply to the next engine search, and the setting is saved with your game. Android Back dismisses a setup or promotion dialog first.
+<p>
+  <img src="docs/images/history.png" alt="Sample profile with rating trends, scores and review actions" width="30%" valign="top">
+  <img src="docs/images/review.png" alt="A blunder, the reply on the board and the evaluation history" width="30%" valign="top">
+  <img src="docs/images/practice.png" alt="Practice with a hint and adjustable opponent strength" width="30%" valign="top">
+</p>
 
-The numbers are practice targets. Stockfish 19 Lite supports UCI Elo targets from 1320 to 3190. Lower settings use short searches and occasionally pick a lower-ranked move from up to eight engine lines, with more leeway for errors as you lower the slider. These estimates have no calibration against Chess.com ratings. At 3200 the engine plays without a strength limit on a 750 ms search budget.
+The screenshots use a fictional profile and local practice positions.
 
-No profile or internet connection is required. Tap a piece and its destination or drag it. Dots and rings show legal moves and captures. Choose the piece when promoting.
+## Try it in a minute
 
-On your turn, **Best move** runs a separate full-strength search with a short time budget. A green arrow shows the engine suggestion. Use **Play** to accept, **Hide hint** to dismiss, or make any other legal move. This is a practice aid for this local game only. A short engine search can miss tactics.
+1. Install a [local Android build](docs/BUILD.md) and open **Knightly Test**. For an offline example, expand **Offline PGN review** and paste the game below.
+2. Step to **g4**. The red arrow shows Black's mating reply. Tap **Show … on board** to see the position before g4 and a better move for White.
+3. Tap **Play … ↗** to make the suggested move and continue against the engine. **Back to review** returns to the recorded game. Return to the same position and tap **Resume variation** to continue your line.
 
-**Undo** takes back your latest turn, including the engine response if it has already moved. **My games** leaves the practice game saved locally. **Resume Stockfish game** returns to it. One practice game is saved on the device. Starting another replaces it. **Review game** analyzes the moves played so far without overwriting the saved game.
+```pgn
+[White "White"]
+[Black "Black"]
+[Result "0-1"]
 
-## Reviewing a game
+1. f3 e5 2. g4 Qh4# 0-1
+```
 
-**Best move** below the board shows the side to move and Stockfish’s recommendation for the current position. Tap it to hide or restore the arrow as you step through the game. Green shows the usual recommendation. Red shows how the opponent could respond to an error. **Show … on board** is a separate comparison with the previous move.
+## Features
 
-1. In **Knightly Test**, enter a public Chess.com username. No password is needed. **Switch** lists saved profiles. Enter another username and choose **Add profile** to keep both.
-2. Open a completed standard game. Quick starts immediately and Deep searches longer. The score is from White’s perspective. A negative number favors Black. **M** indicates a forced mate found by the engine.
-3. Select **My errors** to step through inaccuracies (?!), mistakes (?) and blunders (??) by the selected player. In an imported PGN, **Next error** covers both sides. The board badge marks the played move. A red arrow shows Stockfish’s recommended reply, which may differ from what the opponent actually played. A dashed line shows the resulting attack on a king in check. Labels use approximate changes in engine score.
-4. Tap **Show … on board** to see the position before the move and an arrow for the suggestion. **Back to the game** restores the actual move. The tip uses legal moves and the engine reply. Some positions have only a general reminder.
-5. The library refreshes when launched and when brought back to the foreground after a minute. **Refresh** checks immediately. Older months are cached for up to a week between checks. Offline availability depends on local WebView storage. Keep the review open until it completes to cache its analysis for that speed.
-6. The speaker control mutes or restores the original synthesized move, capture, castling, check and mate sounds. Knightly remembers that setting. The profile uses the account's public details and ratings with a knight badge when an avatar isn't available.
-7. Set piece motion beside **Flip**. Slow takes 420 ms, Medium 280 ms and Fast 150 ms. Off disables movement. The system reduced-motion preference also disables transitions. Use the arrows or play button to follow individual moves. Jumping straight to a distant move loads that position directly.
+- **History** — Sync completed public Chess.com games by username, save multiple profiles, filter by format, favorite games and switch between compact rows and board previews.
+- **Review** — Compare the move you played with a stronger alternative. See captures, material balance, a move grade, an evaluation graph and accuracy for each side.
+- **Practice** — Choose White, Black or Random, adjust strength while playing, request a hint, undo your last turn or review the practice game. A separate saved variation lets you explore a different continuation.
+- **On-device engine** — Full Stockfish 19 in a single-threaded WebAssembly worker. No cloud engine or Chess.com password is required. The app has no connection to live play.
 
-## Timing
+## Build from source
 
-The most recent eight parsed games and eight sets of scores are kept in memory. Completed reviews also use IndexedDB. The library prepares the latest game and checks for saved scores during idle time. Quick and Deep have separate scores. The 32 ms target concerns opening a warm review. Fresh game downloads, full engine analysis and the piece slide have different durations.
+With Node 24 and a Chromium browser available, run these commands in the project root.
 
-The debug APK emits numeric KnightlyTiming entries for a game tap. The four values indicate whether scores were immediately available (1 or 0), handler duration, time to the next animation frame callback, and time to a task scheduled from that callback. Times are in milliseconds from the click handler. The final value approximates a rendering opportunity and does not measure display hardware latency. No game content or user identifiers appear in these entries.
+```sh
+npm ci --ignore-scripts
+npm run engine
+npm test
+```
 
-For an animation check, start the test activity with the boolean intent extra `measure` set to true. KnightlyMotion reports the chosen duration and number of distinct rendered positions sampled on animation callbacks for the first three piece slides. Normal launches skip this measurement.
+The engine preparation command verifies the pinned worker and WebAssembly file, then copies them into the web assets. The larger Stockfish dependency downloads at development time. It is included in the APK for offline use. See [Build and test](docs/BUILD.md) for browser setup, Android SDK versions, signing, installation and troubleshooting.
 
-## Local development
+## Documentation
 
-The web source is in `knight/dist`. The WebView uses appassets.androidplatform.net and serves these files locally. Stockfish 19 Lite runs in a dedicated WebAssembly worker. See the in-app footer for the engine source, GPL, chess.js and piece credits.
+| Guide | What it covers |
+| --- | --- |
+| [Player guide](docs/PLAYING.md) | Profiles, history, ratings, controls, evaluations and variations |
+| [Build and test](docs/BUILD.md) | Windows Android build, browser tests, USB installation and verification |
+| [Architecture](docs/ARCHITECTURE.md) | File map, analysis model, accuracy calculation and caching |
+| [Privacy](docs/PRIVACY.md) | Network access, offline operation, local data and deletion |
+| [Contributing](CONTRIBUTING.md) | Reproducing problems, making changes and checking a pull request |
+| [Third-party components](THIRD_PARTY.md) | Engine source, dependencies, artwork and attribution |
 
-Use Node 24 and run `npm ci --ignore-scripts` in this directory. Set CHROME_BIN to a local Chromium or Chrome executable if the matching Playwright browser is absent. Run `npm test` for synthetic archive, profile, offline, coaching, replay and actual engine tests. Set KNIGHTLY_PLAYER to a public username for the optional live archive test. It expects a nonempty standard game history.
+## Scope and license
 
-For a test build, use PowerShell with JDK 21 on PATH and ANDROID_HOME pointing at the existing SDK. Run `./android/build-debug.ps1` with the installed Android debug keystore. Defaults use build tools 37.0.0 and platform android-37.0. The original Linux script and Setup-Knightly.cmd are release handoff files, not the local test build.
+Knightly is an independent project for standard chess. It has no affiliation with Chess.com. The public archive can differ from the history shown in a signed-in account. **≈** indicates a Knightly estimate. Engine recommendations and grades can change with search time and hardware.
 
-The test APK is locally signed. Any future release under the original package ID needs the original signing key. Do not embed keys or private user history in the handoff.
+Knightly's own code uses the [GNU General Public License version 3](LICENSE). Third-party components retain their [own terms and credits](THIRD_PARTY.md).

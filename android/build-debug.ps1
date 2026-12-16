@@ -12,6 +12,11 @@ function Invoke-BuildStep([string]$program, [string[]]$arguments) {
     if ($LASTEXITCODE -ne 0) { throw "$program failed ($LASTEXITCODE)" }
 }
 if (!(Test-Path $KeyStore)) { throw 'An Android debug keystore is required.' }
+foreach ($extension in 'js','wasm') {
+    if (!(Test-Path "$PSScriptRoot\..\knight\dist\stockfish-19-single.$extension")) {
+        throw 'Full Stockfish 19 is missing. Run npm ci --ignore-scripts and npm run engine in the project folder.'
+    }
+}
 $out = Join-Path $PSScriptRoot "build\$([guid]::NewGuid())"
 New-Item -ItemType Directory -Path "$out\classes" | Out-Null
 Push-Location $out
