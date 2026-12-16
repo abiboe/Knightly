@@ -14,9 +14,9 @@ Network providers can observe normal request metadata, including the device IP a
 
 ## Data kept on this device
 
-- WebView local storage holds profile names and summaries, archive lists, favorites, settings, estimated accuracy, one ordinary practice game and saved review variations. A game identifier or move sequence can form part of a storage key.
+- WebView local storage holds profile names and summaries, archive lists, favorites, settings, pending game IDs and review speeds, estimated accuracy, one ordinary practice game and saved review variations. A game identifier or move sequence can form part of a storage key. Partial and complete engine evaluations are cached in IndexedDB.
 - IndexedDB stores monthly game records, including public PGNs, and completed analysis scores. A completed review can be reopened offline if its data is still present.
 - The system can evict cached data under storage pressure. Android backup is disabled in the manifest. Switching profiles keeps previous data. Other users of the same unlocked app can see saved profiles and practice.
-- The test package can log numerical rendering times. Local test screenshots can show names, ratings and positions. Never include real user screenshots or PGNs in a public report without permission.
+- The test package can log rendering times, page visibility and review events. Local test screenshots can show names, ratings and positions. Never include real user screenshots or PGNs in a public report without permission.
 
 To erase this installation's local records, use Android Settings → Apps → Knightly Test → Storage → Clear data. This removes all local profiles, saved games, analysis and preferences for that package. It does not change the Chess.com account. Browser deployments keep separate site storage.

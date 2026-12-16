@@ -30,7 +30,7 @@ The screenshots use a fictional profile and local practice positions.
 ## Features
 
 - **History** — Sync completed public Chess.com games by username, save multiple profiles, filter by format, favorite games and switch between compact rows and board previews.
-- **Review** — Compare the move you played with a stronger alternative. See captures, material balance, a move grade, an evaluation graph and accuracy for each side.
+- **Review** — Tap the blue button to analyze in the background. Queue several games and watch the progress turn into accuracy for both sides. Tap a player's name to open the board and compare moves.
 - **Practice** — Choose a side and strength before starting. Request a hint, undo your last turn or review the practice game.
 - **Variations** — Try any legal move from review. Inspect the evaluation, follow Stockfish's suggested continuation and step through your own line.
 - **On-device engine** — Full Stockfish 19 in a single-threaded WebAssembly worker. No cloud engine or Chess.com password is required. The app has no connection to live play.

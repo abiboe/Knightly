@@ -8,7 +8,7 @@ export function estimateAccuracy(moves,values){
  })
  return scores.map(row=>row.length?Math.round(row.reduce((a,b)=>a+b,0)*10/row.length)/10:null)
 }
-export function setupLibrary({$,icon,say,recall,remember,render}){
+export function setupLibrary({$,icon,say,recall,remember,render,progress}){
  let owner='',saved=new Set(),filter='',onlySaved=false,oldest=false,boards=recall('boards')==='yes'
  const title=s=>s.charAt(0).toUpperCase()+s.slice(1)
  const el=(tag,cls,text)=>{
@@ -35,10 +35,19 @@ export function setupLibrary({$,icon,say,recall,remember,render}){
  }
  function fillScores(g,scores){
   const cell=g.cell
+  const task=progress(g.id)
+  cell.dataset.state=task?.state||''
   cell.replaceChildren()
-  if(!scores){
+  if(task&&!scores){
+   const percent=task.values?Math.floor(task.values.length*100/task.positions.length):0
+   const label=task.state==='failed'?'Retry':task.state==='queued'?'Queued':percent+'%'
+   const tag=el('span','reviewTag',label)
+   tag.style.setProperty('--done',percent+'%')
+   cell.append(tag)
+   cell.title=task.state==='failed'?'Retry background review':'Open review · '+label
+  }else if(!scores){
    cell.append(el('span','reviewTag',g.supported?'Review':'—'))
-   cell.title=g.supported?'Review to estimate accuracy':'Unsupported variant'
+   cell.title=g.supported?'Review in background':'Unsupported variant'
   }else{
    const local=!publicScore(g)
    cell.title=local?'Knightly estimated accuracy':'Chess.com accuracy'
@@ -49,7 +58,9 @@ export function setupLibrary({$,icon,say,recall,remember,render}){
     cell.append(line)
    })
   }
+  cell.setAttribute('aria-label',cell.title+' · '+g.name+(scores?' · '+scores.join(' / '):''))
  }
+ function refresh(g){if(g.cell?.isConnected)fillScores(g,score(g))}
  function reset(u){
   if(u===owner)return
   owner=u;filter='';onlySaved=false
@@ -146,9 +157,10 @@ export function setupLibrary({$,icon,say,recall,remember,render}){
    const detail=[g.opening,g.finish].filter(Boolean).join(' · ')
    if(detail)button.append(el('span','opening',detail))
   }
-  g.cell=el('span','scores')
+  g.cell=el('button','scores')
+  g.cell.disabled=!g.supported
   fillScores(g,score(g))
-  button.append(badge,names,points,g.cell,meta)
+  button.append(badge,names,points,meta)
   button.disabled=!g.supported
   const syncHeart=()=>{
    star.setAttribute('aria-label',(saved.has(g.id)?'Unsave ':'Save ')+g.name+' '+date)
@@ -161,11 +173,11 @@ export function setupLibrary({$,icon,say,recall,remember,render}){
    syncHeart()
    if(onlySaved)render()
   }
-  row.append(button,star)
+  row.append(button,g.cell,star)
   return {row,button}
  }
  $('layout').onclick=()=>{boards=!boards;remember('boards',boards?'yes':'no');render()}
  $('favorites').onclick=()=>{onlySaved=!onlySaved;$('favorites').setAttribute('aria-pressed',String(onlySaved));render()}
  $('order').onclick=()=>{oldest=!oldest;say('order',oldest?'Oldest first ↑':'Latest first ↓');render()}
- return {reset,list,card,stats,store,score}
+ return {reset,list,card,stats,store,score,refresh}
 }

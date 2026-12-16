@@ -22,8 +22,8 @@
 #columns{display:flex;margin:4px 0 7px;color:#a9b8c1;font-size:11px;align-items:center;padding:0 43px 0 55px}
 #columns span:first-child{flex:1}
 #columns span:last-child{width:68px;text-align:center}
-#games .gameRow{display:flex;align-items:stretch;background:#1b2229;border-bottom:1px solid #303940;overflow:hidden}
-#games .gameRow:nth-child(even){background:#171e24}
+#games .gameRow{position:relative;display:flex;align-items:stretch;background:#131517;border-bottom:1px solid #292c30;overflow:hidden}
+#games .gameRow:nth-child(even){background:#0b0d0f}
 .gameRow:first-child{border-radius:14px 14px 0 0}
 .gameRow:last-child{border-radius:0 0 14px 14px}
 #games .gameRow button{background:transparent;border:0;margin:0;border-radius:0}
@@ -38,12 +38,17 @@
 #games .handle{flex:0 1 auto;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-size:14px}
 #games .elo{font-size:12px;color:#a4b3bf;font-weight:500}
 .points{grid-area:points}
-#games .scores{grid-area:scores;font-size:13px}
+#games .gameRow .scores{position:absolute;right:41px;top:11px;width:66px;height:48px;display:flex;flex-direction:column;align-items:stretch;justify-content:center;gap:0;font-size:13px;padding:0;border-radius:9px;font-variant-numeric:tabular-nums}
+#games.boards .gameRow .scores{width:60px}
+#games .gameRow .scores span{flex:none}
 #games .scores,#games .points{text-align:center}
 #games .points span,#games .scores span,.name{display:block;line-height:24px;height:24px}
 #games .won,#games .Win{color:var(--m)}
 #games .Loss{color:#ff9486}
-#games .scores .reviewTag{display:block;color:var(--m);background:#25443e;font-size:12px;border-radius:8px;line-height:32px;height:32px;max-width:62px;margin:auto}
+#games .scores .reviewTag{display:block;color:#abd9ff;background:#16395a;font-size:12px;border-radius:9px;line-height:34px;height:34px;width:94%;margin:auto}
+#games .scores[data-state=running] .reviewTag{color:#d9feef;background:linear-gradient(90deg,#17614c var(--done),#193d35 var(--done))}
+#games .scores[data-state=queued] .reviewTag{color:#d8c5ff;background:#332852}
+#games .scores[data-state=failed] .reviewTag{color:#ffc0b5;background:#50282b}
 #games span.rowMeta{grid-area:meta;display:flex;gap:9px;color:#aab9c4;font-weight:500;font-size:11px;padding-left:5px;align-items:center}
 #games .rowMeta span{flex:none;font-weight:700}
 #games .gameRow button.favorite{color:#95a6af;width:41px;padding:0;justify-content:center;flex:none}
@@ -94,6 +99,7 @@
 @media(max-width:370px){
  #games button.gameOpen{grid-template-columns:33px minmax(0,1fr) 22px 56px;padding-left:4px}
  #games .gameRow button.favorite{width:32px}
+ #games .gameRow .scores,#games.boards .gameRow .scores{right:32px;width:54px}
  #games .handle{font-size:12px}
  #games .rowMeta{font-size:10px}
  #games.boards .gameOpen:has(.mini){grid-template-columns:52px minmax(0,1fr) 20px 53px}
@@ -170,3 +176,19 @@ input::file-selector-button{background:#334440;border:none;color:var(--m);border
  dialog[open]{animation:sheet-in .16s ease-out}
  @keyframes sheet-in{from{opacity:.2;transform:translateY(10px)}}
 }
+
+/* Pitch-black canvas with separate colors for hints, analysis and play. */
+body{background:#000}
+body header{border-color:#202326}
+aside,dialog,#linePanel{background:#101214;border-color:#292d30}
+.player:not(.white):before,#games .name.black:before{background:#000;border-color:#8c969e}
+#bestNow,#ask{background:#493415;color:#ffda8b}
+#ask[aria-pressed=true],#bestNow[aria-pressed=true]{background:var(--m);color:#0a291e}
+#branch,#hint,#resumeLine,#gameReview,#paste{background:#16395a;color:#abd9ff}
+#speed,#mode #both[aria-pressed=true]{background:#332852;color:#dfcdff}
+#speed .icon{color:inherit}
+#undo,#forward,#errors{background:#332c1c;color:#ffe1a7}
+#returnLine,#open{background:#222c35;color:#cee6fa}
+#practiceFlip,#flip{background:#222529;color:#edf2f4}
+#practicePanel section,.coach{background:#10251f}
+#stats button,#home .field input,#welcome,.strength{background:#101214;border-color:#292d30}

@@ -276,6 +276,7 @@ export function setupPractice(ui){
   }
   board.replaceChildren()
   document.body.classList.add('review','practice')
+  ui.pauseReviews(true)
   window.scrollTo(0,0);display(0)
   if(opening)return
   persist()
@@ -287,6 +288,7 @@ export function setupPractice(ui){
   branch=null;say('open','‹ My games')
   document.body.classList.remove('practice','exploring')
   board.replaceChildren()
+  ui.pauseReviews(false)
  }
  function setup(){
   $('side').querySelector('[value="'+(side||'w')+'"]').checked=true

@@ -1,5 +1,6 @@
 import {Chess} from './chess.js'
 import {setupPractice} from './practice.js'
+import {setupReviews} from './reviews.js'
 import {setupLibrary,estimateAccuracy} from './library.js'
 const $=id=>document.getElementById(id), board=$('board'),say=(id,v)=>{if($(id).textContent!==String(v))$(id).textContent=v}
 const paths={
@@ -78,8 +79,8 @@ $('sound').onclick=()=>{
  sounds=!sounds;remember('sounds',sounds?'on':'off');soundState()
  if(sounds){prepareSound();playSound({san:''})}
 }
-let hist,pos,idx,rev,vals,worker,timer,names,buttons,done
-let playerColor,preview=false,analysisId=0,tipKey=''
+let hist,pos,idx,rev,vals,timer,names,buttons,done
+let playerColor,preview=false,tipKey=''
 const motion=$('motion')
 if(['0','150','280','420'].includes(recall('glide')))motion.value=recall('glide')
 function applyMotion(){
@@ -441,53 +442,38 @@ function completed(){
  const scores=official?library.score(reviewRecord):estimateAccuracy(hist,vals)
  say('accuracy',(official?'Chess.com':'Est. accuracy')+'   ♔ '+(scores[0]??'—')+'   ♚ '+(scores[1]??'—'))
 }
-async function analyze(resuming=false){
- armed=false;clearSelection()
- const runId=++analysisId
- const key='analysis:19-full:'+ $('speed').value+':'+gameKey
- worker?.terminate();worker=null;tipKey=''
- if(!resuming){vals=[];done=0}
- graded=0;faults=0
- chartDone=-1
+let reviewTask=null
+function reviewChanged(task){
+ const finished=task.state==='done'
+ if(finished)retain(recentScores,task.key,task.values)
+ for(const record of task.records.values()){
+  const current=record.cell?.isConnected?record:games.find(g=>g.id===record.id)||record
+  if(finished)library.store(current,task.h,task.values,task.speed)
+  library.refresh(current)
+ }
+ if(task!==reviewTask||document.body.classList.contains('practice'))return
+ if(task.state==='failed'){
+  say('status','Engine unavailable. Reopen the game to retry.')
+  return
+ }
+ vals=task.values;done=vals.length
+ update()
+ if(finished)completed()
+}
+function analyze(resuming=false){
+ armed=false;clearSelection();tipKey=''
+ graded=0;faults=0;chartDone=-1
  buttons.forEach((button,i)=>{
   button.textContent=hist[i-1].san.replace(/^[KQRBN]/,p=>'♔♕♖♗♘'['KQRBN'.indexOf(p)])
   button.title='Analyzing…';button.dataset.grade='';button.dataset.mark=''
  })
- const hot=recentScores.get(key)
- if(hot){vals=hot;done=vals.length}
+ reviewTask=reviews.request({key:gameKey,h:hist,positions:pos},reviewRecord,Number($('speed').value))
+ reviews.focus(reviewTask)
+ vals=reviewTask.values;done=vals.length
  if(preview&&!resuming)draw(idx)
  else update()
- if(hot){completed();return}
- say('accuracy','')
- const saved=await cache(key)
- if(runId!==analysisId)return
- if(Array.isArray(saved)&&saved.length===pos.length){
-  vals=retain(recentScores,key,saved);done=vals.length;update();completed();return
- }
- let w=worker=new Worker('stockfish-19-single.js'),value,c
- const send=x=>w.postMessage(x)
- w.onerror=()=>say('status','Engine unavailable. Reload to retry.')
- function run(){
- while(done<pos.length){
- c=new Chess(pos[done])
- if(!c.isGameOver()){value=null;send('position fen '+pos[done]);send('go movetime '+$('speed').value);return}
- let mate=c.isCheckmate();vals[done++]={cp:mate?(c.turn()==='w'?-10000:10000):0,mate:mate?'Mate':'Draw'}
- }
- update();completed();w.terminate();retain(recentScores,key,vals);cache(key,vals)
- }
- w.onmessage=({data:d})=>{
- if(w!==worker)return
- if(d==='uciok'){send('isready');return}
- if(d==='readyok'){run();return}
- let r=d.match(/score (cp|mate) (-?\d+)/)
- if(r){let n=Number(r[2])*(c.turn()==='w'?1:-1);value=r[1]==='cp'?{cp:n}:{cp:Math.sign(n)*10000,mate:(n<0?'−':'')+'M'+Math.abs(n)}}
- if(d.startsWith('bestmove')){
- let move=d.split(' ')[1]
- if(!value){say('status','No score. Select Deep to retry.');w.terminate();return}
- vals[done++]={...value,move,san:c.move(move).san};update();run()
- }
- }
- send('uci')
+ if(done===pos.length)completed()
+ else say('accuracy','')
 }
 function stop(){clearInterval(timer);timer=null;say('play','▶')}
 function go(i){stop();draw(Math.min(hist.length,Math.max(0,i)))}
@@ -598,14 +584,26 @@ document.querySelector('[type=file]').onchange=async e=>{
  if(!file)return
  try{importPgn(await file.text())}catch{say('pgnError','Could not read that file. Try pasting the moves.')}
 }
-$('open').onclick=()=>{stop();analysisId++;worker?.terminate();worker=null;document.body.classList.remove('review');window.scrollTo(0,0)}
-const library=setupLibrary({$,icon,say,recall,remember,render:()=>{limit=30;render()}})
+$('open').onclick=()=>{
+ stop();reviewTask=null;reviews.focus(null)
+ document.body.classList.remove('review');window.scrollTo(0,0)
+}
+const reviews=setupReviews({Chess,cache,recall,remember,lookup:key=>recentScores.get(key),changed:reviewChanged})
+const library=setupLibrary({$,icon,say,recall,remember,progress:reviews.status,render:()=>{limit=30;render()}})
 function render(){
  const query=$('search').value.toLowerCase().trim()
  const list=library.list(games,query)
  $('games').replaceChildren()
  for(const g of list.slice(0,limit)){
  const {row,button}=library.card(g)
+ g.cell.onclick=()=>{
+  const task=reviews.status(g.id)
+  if(library.score(g)||(task&&task.state!=='failed')){button.click();return}
+  try{
+   const next=reviews.request(parseGame(g.pgn),g,Number($('speed').value))
+   reviewChanged(next)
+  }catch{say('message','This game cannot be reviewed. Check its notation.')}
+ }
  button.onclick=()=>{
   const start=performance.now()
   review(g.pgn,username,g)
@@ -636,6 +634,7 @@ function add(g){
  games.push({name,format:g.time_class,title:[name,info,result,g.rules,opening,finish].join(' '),result,rules:g.rules,supported:g.rules==='chess'&&!!g.pgn,pgn:g.pgn,
   id:g.uuid||g.url||[g.end_time,g.white.username,g.black.username].join('-'),white:g.white,black:g.black,
   end:g.end_time,rated:g.rated,rating:me.rating,accuracies:g.accuracies,fen:g.fen,clock,opening,finish})
+ reviews.restore(games.at(-1),parseGame)
 }
 function savedProfiles(){
  try{return JSON.parse(recall('profiles')||'[]').filter(u=>typeof u==='string'&&/^[a-z0-9_-]+$/.test(u))}
@@ -804,7 +803,7 @@ board.addEventListener('click',event=>{
   chooseMove(game.moves({square:from,verbose:true}).filter(m=>m.to===square),move=>launchVariation(false,move.lan))
  }
 })
-const playFrom=setupPractice({Chess,$,board,say,arrow,highlight,playSound,remember,recall,explain,pieces,gradeMove,gradeBadge,legalTargets,chooseMove,
+const playFrom=setupPractice({Chess,$,board,say,arrow,highlight,playSound,remember,recall,explain,pieces,gradeMove,gradeBadge,legalTargets,chooseMove,pauseReviews:reviews.pause,
  paint(game,last,delta,players,flipped,history){
   rev=flipped;reviewOwner=null
   paintBoard(game,last,delta,players,history)
@@ -815,7 +814,7 @@ function launchVariation(resume,manual){
  const ply=currentPly(),choice=manual||vals[ply]?.move
  if(!choice&&!resume)return
  const orientation=rev,wasPreview=preview,owner=reviewOwner
- stop();armed=false;clearSelection();analysisId++;worker?.terminate();worker=null
+ stop();armed=false;clearSelection()
  playFrom(pos[ply],hist.slice(0,ply),choice,resume?savedLine:null,state=>{
   savedLine=state.moves.length||state.future?.length?{...state,ply,fen:pos[ply]}:null
   remember(lineKey,JSON.stringify(savedLine))

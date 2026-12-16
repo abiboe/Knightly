@@ -10,6 +10,7 @@ Knightly runs a local HTML application in an Android WebView. There is no Knight
 | `knight/dist/app.js` | Archive sync, review state, score cache, coaching, board rendering and audio |
 | `knight/dist/library.js` | Rating history, list and board views, per-profile favorites, accuracy storage |
 | `knight/dist/practice.js` | Legal local moves, engine jobs, grading, hints, undo and variations |
+| `knight/dist/reviews.js` | Shared review queue, position searches, prioritization and recovery |
 | `knight/dist/sw.js` | Offline asset cache on web origins. The Android host serves assets directly |
 | `prepare-engine.cjs` | Reproducible engine asset selection and checksums |
 
@@ -41,7 +42,11 @@ When the public record has accuracy values, Knightly displays them. For a comple
 
 ## Practice and memory
 
-Full Stockfish 19 uses the single-threaded WebAssembly build. It does not require cross-origin isolation. The worker handles grading, replies and hints sequentially to avoid loading another large engine for grading. The app discards stale replies after undo, navigation or a position change.
+Full Stockfish 19 uses the single-threaded WebAssembly build. One review worker runs at a time. Board priority, practice and variations can interrupt a review at a position boundary. During play, one practice worker handles grading, replies and hints sequentially. Stale worker responses are ignored.
+
+History jobs share results by game position sequence and analysis speed. The queue maps game IDs to jobs so that re-sorting, filtering and syncing can rebuild rows without losing progress. Only the focused job updates the board. Closing a synced board detaches the viewer and leaves the job running. An imported PGN has no history row and is released when the user leaves.
+
+The queue stores IDs and analysis speeds in local storage. The existing analysis key in IndexedDB holds a checkpoint every eight positions, on pause and when the page becomes hidden. Only a complete set of evaluations can populate accuracy. A cold start restores unfinished work as its archived games load. Android can suspend or terminate a WebView process. Knightly uses no persistent Android service or additional permissions.
 
 - **250–1310** — depth 2 to 7, up to eight variations and a deterministic schedule for choosing lower-ranked lines. The allowed loss grows at lower settings. These values are approximate.
 - **1320–3190** — the engine's native UCI_Elo range with UCI_LimitStrength enabled.

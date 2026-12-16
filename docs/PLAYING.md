@@ -9,7 +9,11 @@ Knightly checks the archive on launch, on **Refresh** and when returning to the 
 - **Rapid, Blitz, Bullet and Daily** show a current profile rating where available. The line and change compare the earliest and latest ratings visible in up to 30 recent rated games of that format. Tap a format to filter. Tap it again to clear. A play streak counts consecutive UTC days with completed games, ending today or yesterday.
 - **Search** matches an opponent, date in YYYY-MM-DD format, game type, opening or result. Change **Latest first** to **Oldest first**. Tap a heart to save a game, then **Saved** to filter. **See more** adds 30 rows.
 - **Boards** shows final positions, openings and endings when the archive supplies them. The white player is always listed first. Each score and accuracy belongs to the player on the same row. The colored Win, Draw or Loss label uses the selected profile's perspective.
-- **Review** starts analysis. Scores supplied in the public game record take priority. Otherwise, let a review finish. The row will show two estimated percentages marked **≈**. Tap the row to reopen a completed review. Unsupported variants cannot be opened.
+- Tap the blue **Review** button to start Stockfish and stay in history. The number shows progress. Tap **Review** on other games to queue them. The two accuracy scores replace the button automatically. Estimates carry **≈** and public accuracy takes priority. Unsupported variants cannot be opened.
+- Tap the **player names** or a running percentage to open the board. You can return to history while the review finishes. Opening a queued game gives it priority. If a review fails, tap **Retry**.
+- Practice and variations pause the queue so the engine can respond to your moves. Returning to history resumes the queue. If Android interrupts the app, reopen the same profile to resume saved work. A pasted PGN has no history row, so keep its review open until it finishes.
+
+<img src="images/queue.png" width="320" alt="Game history with an active review, a queued game and a blue Review button">
 
 ## Reading a position
 

@@ -38,8 +38,10 @@ async function main() {
     let fetched = 0, archives = 0
     const monthURLs=new Set()
     page.on('response', response => {
-      if (response.url().startsWith('https://api.chess.com/') && !response.ok()) console.log('Chess.com HTTP',response.status())
-      if (response.url().startsWith('https://api.chess.com/') && response.ok()) {
+      const profile='https://api.chess.com/pub/player/'+username
+      if(!username||!(response.url()===profile||response.url().startsWith(profile+'/')))return
+      if (!response.ok()) console.log('Chess.com HTTP',response.status())
+      if (response.ok()) {
         if (/\/games\/\d{4}\/\d{2}$/.test(response.url())) {fetched++;monthURLs.add(response.url())}
         if (response.url().endsWith('/archives')) archives++
       }
@@ -296,6 +298,7 @@ async function main() {
     assert.equal(await page.getAttribute('#motion','value'),'420')
     assert.equal(await page.locator('#sound').getAttribute('aria-pressed'),'false')
     await page.click('#sound')
+    await testQueue(page)
     if (username) {
       const waitForSync = async () => {
         await page.waitForFunction(() => /months?$|try again|not found|refresh\./i.test(document.querySelector('#message').textContent) && !document.querySelector('#refresh').disabled, null, {timeout: 120000})
@@ -431,6 +434,54 @@ async function main() {
     await browser.close()
     server.close()
   }
+}
+async function testQueue(page){
+  const white={username:'sample',rating:1250,result:'win'}
+  const black={username:'guest',rating:1245,result:'resigned'}
+  const games=['1. e4 c5 2. Nf3 Nc6 3. Bb5 e6 4. O-O Nge7 5. Re1 a6 6. Bf1 d5 7. exd5 exd5 8. d4 cxd4',
+    '1. d4 d5 2. c4 c6 3. Nc3 Nf6 4. e3 e6 5. Nf3 Nbd7 6. Bd3 dxc4 7. Bxc4 b5 8. Bd3',
+    '1. e4 e5 2. Bc4 Nc6 3. Qh5 Nf6 4. Qxf7#'].map((pgn,i)=>({
+     pgn,uuid:'queue-test-'+i,white,black:{...black,username:['Blake','Taylor','Jamie'][i]},
+     time_control:'300',time_class:'blitz',rules:'chess',end_time:1730020000-i
+    }))
+  const pattern='https://api.chess.com/pub/player/sample**'
+  await page.route(pattern,route=>{
+    const url=route.request().url()
+    return route.fulfill({json:url.endsWith('archives')?{archives:['2024/10']}:url.endsWith('2024/10')?{games}:
+      url.endsWith('stats')?{chess_blitz:{last:{rating:1250}}}:{username:'sample'}})
+  })
+  await page.fill('#user','sample')
+  await page.click('form button')
+  const cells=page.locator('.scores')
+  await cells.first().click()
+  await cells.nth(1).click()
+  await page.waitForSelector('.scores[data-state=queued]')
+  assert.ok(await page.isVisible('#home'))
+  await page.click('#layout')
+  await page.click('#layout')
+  assert.equal(await page.locator('.scores[data-state=running]').count(),1)
+  assert.equal(await page.locator('.scores[data-state=queued]').count(),1)
+  if(process.env.KNIGHTLY_SCREENSHOTS)await page.screenshot({path:'evidence/queue.png',fullPage:true})
+  await page.waitForFunction(()=>parseInt(document.querySelector('.scores').innerText)>50)
+  await page.reload()
+  await page.waitForSelector('.scores[data-state=running]')
+  assert.ok(await page.isVisible('#home'))
+  await page.locator('.gameOpen').nth(1).click()
+  await page.waitForFunction(()=>document.querySelector('#status').innerText.includes(' / '))
+  await page.click('#open')
+  await page.waitForFunction(()=>document.querySelectorAll('.scores .percent').length===4)
+  assert.equal(await page.evaluate(()=>localStorage.getItem('pending-reviews-19')),'[]')
+  const before=await page.evaluate(()=>window.commands.length)
+  await cells.first().click()
+  assert.match(await page.innerText('#status'),/complete/)
+  assert.equal(await page.evaluate(()=>window.commands.length),before)
+  await page.click('#open')
+  await page.locator('.gameOpen').last().click()
+  await page.click('#open')
+  await page.waitForFunction(()=>document.querySelectorAll('.scores .percent').length===6)
+  await page.click('#switch')
+  await page.unroute(pattern)
+  console.log('Background queue, reload, immediate back, score replacement and cache reuse passed')
 }
 async function testPractice(page){
   page.setDefaultTimeout(7500)

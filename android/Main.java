@@ -43,7 +43,7 @@ public class Main extends Activity {
  });
  w.setWebChromeClient(new WebChromeClient(){
  public boolean onConsoleMessage(ConsoleMessage msg){
-  if(getPackageName().endsWith(".debug") && msg.message().matches("KnightlyTiming [01]( [0-9]+[.][0-9]){3}|KnightlyMotion [0-9]+ [0-9]+")){
+  if(getPackageName().endsWith(".debug") && msg.message().matches("KnightlyTiming [01]( [0-9]+[.][0-9]){3}|KnightlyMotion [0-9]+ [0-9]+|KnightlyReview (visible|hidden) (running|done|failed)")){
    android.util.Log.d("KnightlyTiming",msg.message());
    return true;
   }
