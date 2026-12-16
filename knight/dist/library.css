@@ -192,3 +192,8 @@ aside,dialog,#linePanel{background:#101214;border-color:#292d30}
 #practiceFlip,#flip{background:#222529;color:#edf2f4}
 #practicePanel section,.coach{background:#10251f}
 #stats button,#home .field input,#welcome,.strength{background:#101214;border-color:#292d30}
+/* Keep the last reviewed board laid out at the same width between visits. */
+body{position:relative}
+body.warm:not(.review) main{display:grid!important;position:absolute;top:0;left:23px;right:23px;visibility:hidden;pointer-events:none;max-height:100vh;overflow:clip;contain:layout paint}
+@media(max-width:780px){body.warm:not(.review) main{display:block!important;left:12px;right:12px}}
+button{touch-action:manipulation}

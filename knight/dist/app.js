@@ -485,7 +485,7 @@ function parseGame(pgn){
 }
 function load(pgn,who='',demo=false,record=null){
  const {h,g,positions,key}=parseGame(pgn)
- const reuse=hist===h&&reviewOwner===who&&reviewRecord===record&&done===positions.length&&recentScores.has('analysis:19-full:'+$('speed').value+':'+key)
+ const reuse=hist===h&&reviewOwner===who&&reviewRecord?.id===record?.id&&done===positions.length&&recentScores.has('analysis:19-full:'+$('speed').value+':'+key)
  reviewRecord=record
  if(!reuse){
   lineKey='variation:'+who+':'+(record?.id||key)
@@ -499,10 +499,11 @@ function load(pgn,who='',demo=false,record=null){
  const date=demo?'Demo · The Opera Game':/^[0-9]{4}/.test(g.Date)?g.Date:''
  say('meta',[date,Math.ceil(h.length/2)+' moves',g.Result||'*'].filter(Boolean).join('  ·  '))
  if(reuse){
+  const scrolled=window.scrollY>0
   document.body.classList.add('review')
   if(idx!==1||preview||demo||armed||inspection||priorOrientation!==rev){preview=true;go(demo?16:1)}
-  else {$('moves').scrollTop=0}
-  window.scrollTo(0,0);return
+  if(scrolled)window.scrollTo(0,0)
+  return
  }
  const fragment=document.createDocumentFragment();buttons=[];let row
  h.forEach((m,j)=>{if(!(j%2)){row=document.createElement('div');row.textContent=(1+j/2)+'.';fragment.append(row)}
@@ -586,7 +587,11 @@ document.querySelector('[type=file]').onchange=async e=>{
 }
 $('open').onclick=()=>{
  stop();reviewTask=null;reviews.focus(null)
- document.body.classList.remove('review');window.scrollTo(0,0)
+ const scrolled=window.scrollY>0
+ document.body.classList.toggle('warm',!!reviewRecord&&done===pos.length)
+ if(idx===1)$('moves').scrollTop=0
+ document.body.classList.remove('review')
+ if(scrolled)window.scrollTo(0,0)
 }
 const reviews=setupReviews({Chess,cache,recall,remember,lookup:key=>recentScores.get(key),changed:reviewChanged})
 const library=setupLibrary({$,icon,say,recall,remember,progress:reviews.status,render:()=>{limit=30;render()}})
@@ -682,9 +687,23 @@ function showProfile(u){
 let lastSync=0
 async function sync(u){
  const id=++generation
- username=u;library.reset(u);games=[];limit=30;render()
+ const keeping=username===u&&games.length>0
+ username=u;library.reset(u)
+ if(!keeping){games=[];limit=30;render()}
  $('refresh').disabled=true;document.querySelector('form button').disabled=true
  say('message','Looking up '+u+'…')
+ // Show the last saved month while the archive index and fresh games load.
+ let replaced=false
+ if(!keeping&&savedProfiles().includes(u)){
+  let latest
+  try{latest=JSON.parse(recall('archives:'+u))?.[0]}catch{}
+  if(latest)cache(u+':'+latest).then(stored=>{
+   if(replaced||id!==generation||!stored?.games?.length)return
+   stored.games.slice().sort((a,b)=>b.end_time-a.end_time).slice(0,30).forEach(add)
+   showProfile(u);render();warmLatest(id)
+   say('message','Recent games · Checking for updates…')
+  })
+ }
  async function get(path,retry=true){
  const ctrl=new AbortController(),timer=setTimeout(()=>ctrl.abort(),18000)
  try{
@@ -724,6 +743,7 @@ async function sync(u){
  }catch(e){if(e.message==='429'||e.message==='Failed to fetch')offline=true;if(stored)missed++}
  }
  if(id!==generation)return
+ if(!replaced){games=[];replaced=true}
  const previous=games.length
  if(data)data.games.slice().sort((a,b)=>b.end_time-a.end_time).forEach(add)
  else missed++
@@ -732,6 +752,7 @@ async function sync(u){
  say('message',games.length+' games · Syncing month '+(i+1)+' of '+months.length)
  }
  if(id!==generation)return
+ if(!months.length){replaced=true;games=[]}
  render();displayProfile(u)
  say('message',games.length+' games'+(offline?' · Cached history':'')+(missed?' · '+missed+(missed===1?' month':' months')+' could not refresh. Try Refresh later.':months.length?' · '+months.length+(months.length===1?' month':' months'):' · No completed games yet'))
  if(!offline)try{

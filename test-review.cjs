@@ -445,8 +445,11 @@ async function testQueue(page){
      time_control:'300',time_class:'blitz',rules:'chess',end_time:1730020000-i
     }))
   const pattern='https://api.chess.com/pub/player/sample**'
-  await page.route(pattern,route=>{
+  let blockArchive=false,releaseArchive
+  const hold=new Promise(resolve=>{releaseArchive=resolve})
+  await page.route(pattern,async route=>{
     const url=route.request().url()
+    if(blockArchive&&url.endsWith('archives'))await hold
     return route.fulfill({json:url.endsWith('archives')?{archives:['2024/10']}:url.endsWith('2024/10')?{games}:
       url.endsWith('stats')?{chess_blitz:{last:{rating:1250}}}:{username:'sample'}})
   })
@@ -463,13 +466,18 @@ async function testQueue(page){
   assert.equal(await page.locator('.scores[data-state=queued]').count(),1)
   if(process.env.KNIGHTLY_SCREENSHOTS)await page.screenshot({path:'evidence/queue.png',fullPage:true})
   await page.waitForFunction(()=>parseInt(document.querySelector('.scores').innerText)>50)
+  blockArchive=true
   await page.reload()
+  await page.waitForSelector('.gameOpen',{timeout:3000})
+  assert.match(await page.innerText('#message'),/Checking for updates/)
+  releaseArchive()
   await page.waitForSelector('.scores[data-state=running]')
   assert.ok(await page.isVisible('#home'))
   await page.locator('.gameOpen').nth(1).click()
   await page.waitForFunction(()=>document.querySelector('#status').innerText.includes(' / '))
   await page.click('#open')
   await page.waitForFunction(()=>document.querySelectorAll('.scores .percent').length===4)
+  assert.ok(await page.evaluate(()=>window.commands.includes('ucinewgame')),'Consecutive reviews reuse the engine')
   assert.equal(await page.evaluate(()=>localStorage.getItem('pending-reviews-19')),'[]')
   const before=await page.evaluate(()=>window.commands.length)
   await cells.first().click()

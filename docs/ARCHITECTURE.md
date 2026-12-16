@@ -16,7 +16,7 @@ Knightly runs a local HTML application in an Android WebView. There is no Knight
 
 ## Data flow
 
-1. Sync requests the public monthly archive index, then loads the newest month first. Only one monthly request runs at a time. Newest and current months refresh first. Other months use a seven-day cache. A generation counter prevents stale UI updates after a profile switch.
+1. Sync shows up to 30 games from the last cached month while requesting the public archive index. An in-place refresh leaves current games visible. Only one monthly network request runs at a time. Newest and current months refresh first. Other months use a seven-day cache. A generation counter prevents stale UI updates after a profile switch.
 2. The library creates 30 rows at a time. Board mode renders the final FEN directly using the existing SVG sprite. Rating change uses up to 30 recent rated standard games. Player names and metadata enter the DOM as text.
 3. During idle time the app parses the newest supported game and looks for previous scores. This does not start Stockfish. Selecting a game loads the main line with chess.js. Positions are indexed by half-move, with index zero for the initial position.
 4. A worker evaluates positions sequentially through the UCI protocol. Quick uses 75 ms per position, Deep uses 450 ms. The first cold worker also compiles the full WebAssembly engine. A completed score array is cached by engine family, budget, starting FEN and moves. Full-engine and old Lite results have separate cache keys.
@@ -42,7 +42,7 @@ When the public record has accuracy values, Knightly displays them. For a comple
 
 ## Practice and memory
 
-Full Stockfish 19 uses the single-threaded WebAssembly build. One review worker runs at a time. Board priority, practice and variations can interrupt a review at a position boundary. During play, one practice worker handles grading, replies and hints sequentially. Stale worker responses are ignored.
+Full Stockfish 19 uses the single-threaded WebAssembly build. One review worker runs at a time. Consecutive queued games reuse the loaded worker after a UCI new-game reset and readiness check. The worker exits when the queue drains. Board priority, practice and variations can interrupt a review. During play, one practice worker handles grading, replies and hints sequentially. Stale worker responses are ignored.
 
 History jobs share results by game position sequence and analysis speed. The queue maps game IDs to jobs so that re-sorting, filtering and syncing can rebuild rows without losing progress. Only the focused job updates the board. Closing a synced board detaches the viewer and leaves the job running. An imported PGN has no history row and is released when the user leaves.
 

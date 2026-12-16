@@ -13,15 +13,17 @@ export function setupReviews({Chess,cache,recall,remember,lookup,changed}){
  function trace(state){
   if(location.hash==='#measure')console.debug('KnightlyReview '+document.visibilityState+' '+state)
  }
- function release(task){
+ function release(task,reuse=false){
   if(active!==task)return
   active=null
   clearTimeout(task.timer)
-  task.worker?.terminate()
+  const engine=task.worker
   task.worker=null
+  if(reuse)return engine
+  engine?.terminate()
  }
  function finish(task,state){
-  release(task)
+  const idle=release(task,state==='done')
   jobs.delete(task.key)
   task.state=state
   trace(state)
@@ -34,7 +36,7 @@ export function setupReviews({Chess,cache,recall,remember,lookup,changed}){
   }
   if(task.records.size)persist()
   changed(task)
-  pump()
+  pump(idle)
  }
  function suspend(){
   if(!active)return
@@ -43,10 +45,10 @@ export function setupReviews({Chess,cache,recall,remember,lookup,changed}){
   job.state='queued'
   changed(job)
  }
- function pump(){
-  if(active||paused)return
+ function pump(idle){
+  if(active||paused){idle?.terminate();return}
   const task=focused?.state==='queued'?focused:[...jobs.values()].find(j=>j.state==='queued')
-  if(!task)return
+  if(!task){idle?.terminate();return}
   active=task;task.state='running'
   trace('running')
   changed(task)
@@ -74,7 +76,7 @@ export function setupReviews({Chess,cache,recall,remember,lookup,changed}){
    finish(task,'done')
   }
   try{
-   engine=task.worker=new Worker('stockfish-19-single.js')
+   engine=task.worker=idle||new Worker('stockfish-19-single.js')
    engine.onerror=fail
    engine.onmessage=({data})=>{
     if(!valid())return
@@ -96,7 +98,11 @@ export function setupReviews({Chess,cache,recall,remember,lookup,changed}){
     }catch{fail()}
    }
    watchdog()
-   engine.postMessage('uci')
+   // Reuse the loaded 99 MB engine only across consecutive completed jobs.
+   if(idle){
+    engine.postMessage('ucinewgame')
+    engine.postMessage('isready')
+   }else engine.postMessage('uci')
   }catch{finish(task,'failed')}
  }
  async function read(task){
