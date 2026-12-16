@@ -21,7 +21,7 @@ async function main() {
     const page = await browser.newPage({
       serviceWorkers:'block',
       viewport: { width: 400, height: 840 },
-      userAgent: 'Knightly/1.1 (Android game review)'
+      userAgent: 'Knightly/2.0 (Android game review)'
     })
     const errors = []
     const timing = []
@@ -66,12 +66,13 @@ async function main() {
       window.lines=[]
       window.Worker = class extends NativeWorker {
         postMessage(data,...args) {
-          window.commands.push(data)
+          if(typeof data==='string')window.commands.push(data)
           super.postMessage(data,...args)
         }
         constructor(...args) {
           super(...args)
           this.addEventListener('message', ({ data }) => {
+            if(typeof data!=='string')return
             if (data.startsWith('id name ')) console.log(data)
             if (data.startsWith('info depth 2 ')) window.lines.push(data)
           })
@@ -86,6 +87,7 @@ async function main() {
     assert.equal(await page.getAttribute('textarea','autocapitalize'),'none')
     await page.fill('textarea','1. z7')
     await page.click('#paste')
+    await page.waitForFunction(()=>document.querySelector('#pgnError').innerText.includes('Check the moves'))
     assert.match(await page.innerText('#pgnError'),/Check the moves/)
     await page.fill('textarea','1. e4 e5 2. Nf3 Nc6 3. Bc4 Bc5 4. D3 Nf6')
     await page.click('#paste')
@@ -236,14 +238,19 @@ async function main() {
       await page.mouse.click(box.x+(file+.5)*box.width/8,box.y+(8.5-rank)*box.height/8)
     }
     await square(4,4)
+    await page.waitForSelector('.take[data-square=d5]',{timeout:1000})
     assert.equal(await page.locator('.take[data-square=d5]').count(),1)
+    await page.waitForSelector('.destination[data-square=e5]',{timeout:1000})
     assert.equal(await page.locator('.destination[data-square=e5]').count(),1)
     await square(4,5)
+    await page.waitForSelector('.piece[data-s=e5]',{timeout:1000})
     assert.ok(await sliding(page,'e5'))
     assert.match(await page.innerText('#turn'),/Black to move/)
     await square(6,8)
+    await page.waitForSelector('.destination[data-square=f6]',{timeout:1000})
     assert.equal(await page.locator('.destination[data-square=f6]').count(),1)
     await square(5,6)
+    await page.waitForSelector('.piece[data-s=f6]',{timeout:1000})
     assert.ok(await sliding(page,'f6'))
     await page.click('#undo')
     await page.dblclick('#ask')
@@ -252,6 +259,7 @@ async function main() {
     assert.match(await page.innerText('#turn'),/White to move/)
     await page.click('#forward')
     await square(1,8);await square(2,6)
+    await page.waitForFunction(()=>document.querySelector('#timeline').innerText.includes('Nc6'),null,{timeout:1000})
     assert.match(await page.innerText('#timeline'),/Nc6/)
     assert.doesNotMatch(await page.innerText('#timeline'),/Nf6/)
     await page.click('#returnLine')
@@ -299,6 +307,7 @@ async function main() {
     assert.equal(await page.locator('#sound').getAttribute('aria-pressed'),'false')
     await page.click('#sound')
     await testQueue(page)
+    await testFirstOpen(browser,origin)
     if (username) {
       const waitForSync = async () => {
         await page.waitForFunction(() => /months?$|try again|not found|refresh\./i.test(document.querySelector('#message').textContent) && !document.querySelector('#refresh').disabled, null, {timeout: 120000})
@@ -435,6 +444,56 @@ async function main() {
     server.close()
   }
 }
+async function testFirstOpen(browser,origin){
+ const {Chess}=require('chess.js')
+ const game=new Chess()
+ game.setHeader('White','sample');game.setHeader('Black','Visitor')
+ game.move('e4')
+ for(let i=1;i<66;i++){
+  const moves=game.moves()
+  game.move(moves[(i*47)%moves.length])
+ }
+ const games=Array.from({length:8},(_,i)=>({uuid:'speed-'+i,pgn:'[Round "'+i+'"]\n'+game.pgn(),
+  white:{username:'sample',result:'win'},black:{username:'Visitor',result:'resigned'},
+  time_class:'rapid',rules:'chess',end_time:1770000000-i}))
+ const page=await browser.newPage({serviceWorkers:'block',viewport:{width:400,height:840}})
+ const samples=[],errors=[]
+ page.on('pageerror',e=>errors.push(e.message))
+ page.on('console',m=>{if(m.text().startsWith('KnightlyTiming '))samples.push(m.text().split(' ').slice(1).map(Number))})
+ await page.route('**/*',route=>{
+  const url=route.request().url()
+  if(url.startsWith(origin+'/'))return route.continue()
+  if(!url.startsWith('https://api.chess.com/pub/player/sample'))return route.abort()
+  return route.fulfill({json:url.endsWith('archives')?{archives:['2026/01']}:url.endsWith('2026/01')?{games}:{}})
+ })
+ await page.goto(origin+'/index.html')
+ await page.fill('#user','sample')
+ await page.click('form button')
+ await page.waitForSelector('.gameOpen')
+ await page.waitForFunction(()=>!document.querySelector('#refresh').disabled)
+ // The last four rows are outside the idle parse window and have no scores.
+ for(const n of [7,6,5]){
+  await page.locator('.gameOpen').nth(n).click()
+  await page.waitForSelector('.piece[data-s=e4][data-type=wp]')
+  await page.waitForSelector('#moves button:nth-child(1)')
+  assert.equal(await page.locator('#moves button').count(),66)
+  await page.evaluate(()=>new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(()=>resolve()))))
+  await page.click('#open')
+ }
+ assert.equal(samples.filter(s=>s[0]===0).length,3)
+ assert.equal(samples.filter(s=>s[0]===2).length,3)
+ console.log('Cold opening and full navigation (type, handler, frame, post-frame ms)',samples)
+ assert.ok(samples.filter(s=>s[0]===0).every(s=>s[3]<90))
+ // Returning during the very same click must cancel the pending parse.
+ await page.evaluate(()=>{
+  document.querySelectorAll('.gameOpen')[4].click()
+  document.querySelector('#open').click()
+ })
+ await page.waitForTimeout(250)
+ assert.ok(await page.isVisible('#home'))
+ assert.deepEqual(errors,[])
+ await page.close()
+}
 async function testQueue(page){
   const white={username:'sample',rating:1250,result:'win'}
   const black={username:'guest',rating:1245,result:'resigned'}
@@ -561,6 +620,7 @@ async function testPractice(page){
   await page.click('#cancelGame')
   assert.equal((await state()).level,3200)
   await tap(4,2)
+  await page.waitForSelector('#board .destination',{timeout:1000})
   assert.equal(await page.locator('#board .destination').count(),2)
   await tap(4,5)
   assert.deepEqual((await state()).moves,[])
@@ -606,6 +666,7 @@ async function testPractice(page){
   await page.mouse.down()
   await page.mouse.move(...await point(4,5),{steps:5})
   await page.mouse.up()
+  await page.waitForFunction(()=>JSON.parse(localStorage.getItem('knightly-practice-v1')).moves[1]==='e7e5',null,{timeout:1000})
   assert.equal((await state()).moves[1],'e7e5')
   assert.equal(await page.locator('.piece[data-s=e5]').evaluate(el=>el.getAnimations().filter(a=>a.transitionProperty==='transform').length),0)
   await page.click('#undo')
@@ -619,6 +680,7 @@ async function testPractice(page){
   await resumeMoves(['a2a4','h7h5','a4a5','h5h4','a5a6','h4h3','a6b7','h3g2'])
   assert.equal((await state()).level,800)
   await tap(1,7);await tap(0,8)
+  await page.waitForSelector('#promotion[open]',{timeout:1000})
   assert.equal(await page.locator('#promotion .controls svg').count(),4)
   if(process.env.KNIGHTLY_SCREENSHOTS)await page.screenshot({path:'evidence/promotion.png',animations:'disabled'})
   await page.click('#promotion button[value=n]')

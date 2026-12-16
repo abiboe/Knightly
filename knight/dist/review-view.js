@@ -1,0 +1,407 @@
+import {Chess} from './chess.js'
+import {createBoardRenderer} from './board-renderer.js'
+import {estimateAccuracy} from './library.js'
+
+export function mountReview({store,$,board,say,icon,playSound,motion}){
+const {send,subscribe,dispatch,getState}=store
+let hist,pos,idx,rev,vals,timer,names,buttons,done
+let playerColor,preview=false,tipKey=''
+let armed=false,inspection=''
+function draw(i,showHint=false){
+ dispatch('cursor',{ply:i,preview:showHint,flipped:rev})
+}
+subscribe('cursor',({ply:i,preview:showHint,flipped})=>{
+ rev=flipped
+ armed=false;inspection='';selectionId++
+ const prior=preview?idx-1:idx
+ if(!showHint&&!preview&&Math.abs(i-idx)===1&&board.querySelector('svg')&&!initializing)playSound(hist[Math.max(i,idx)-1])
+ preview=showHint
+ const position=preview?i-1:i
+ if(initializing)placeOpening(new Chess(pos[position]),hist[i-1],names)
+ else{
+  board.classList.remove('firstPosition')
+  paintBoard(new Chess(pos[position]),preview?null:hist[i-1],position-prior,names,hist.slice(0,position))
+ }
+ if(preview)arrow(vals[position].move)
+ $('bar').style.transform=rev?'rotate(180deg)':''
+ buttons[idx]?.classList.remove('active');idx=i;buttons[i]?.classList.add('active')
+ if(i>1)$('moves').scrollTop=buttons[i].offsetTop-$('moves').offsetTop-$('moves').clientHeight/2
+ else $('moves').scrollTop=0
+ tipKey=''
+ update()
+})
+const marks={Inaccuracy:'?!',Mistake:'?',Blunder:'??'}
+const symbols={...marks,'Best move':'★','Good move':'✓','Book move':'▤'}
+function showError(played,reply){
+ gradeBadge(played,label(idx))
+ if(!reply)return
+ arrow(reply.lan,'reply')
+ highlight(reply.to,'target')
+ if(reply.isEnPassant())highlight(reply.to[0]+reply.from[1],'target')
+ if(/[+#]$/.test(reply.san)){
+  const after=new Chess(reply.after)
+  const king=after.board().flat().find(p=>p?.type==='k'&&p.color===played.color)
+  if(king){
+   highlight(king.square,'checkline')
+   for(const from of after.attackers(king.square,reply.color))arrow(from+king.square,'attack')
+  }
+ }
+ $('danger').hidden=false
+ say('danger','Red arrow · '+(reply.color==='w'?'White':'Black')+' can play '+reply.san)
+}
+const pieces={p:'pawn',b:'bishop',n:'knight',r:'rook',q:'queen',k:'king'}
+const {paintBoard,arrow,highlight,gradeBadge}=createBoardRenderer({$,say,board,motion,pieces,symbols,orientation:()=>rev})
+function explain(move){
+ if(move.san.endsWith('#'))return 'Checkmate. The king has no escape.'
+ if(move.isKingsideCastle()||move.isQueensideCastle())return 'Castling moves the king out of the center and brings the rook into play.'
+ if(move.promotion)return 'Promote the pawn to a '+pieces[move.promotion]+'.'
+ if(move.captured)return 'The '+pieces[move.piece]+' takes the '+pieces[move.captured]+' on '+(move.isEnPassant()?move.to[0]+move.from[1]:move.to)+'. Check for a recapture.'
+ if(move.san.endsWith('+'))return 'The check forces a reply. Look for escapes, blocks and captures.'
+ if(['b','n'].includes(move.piece)&&/[18]$/.test(move.from))return 'Bring the '+pieces[move.piece]+' off the back rank so it can join the fight.'
+ if(move.piece==='p'&&/^[ed][45]$/.test(move.to))return 'The pawn occupies the center. Look at which squares it now attacks.'
+ return 'Look for checks and captures after moving the '+pieces[move.piece]+' to '+move.to+'.'
+}
+function alternativeTip(move,reply){
+ const after=new Chess(move.after)
+ if(reply?.san?.endsWith('#')){
+  const sameReply=after.moves({verbose:true}).find(m=>m.lan===reply.move)
+  if(!sameReply)return 'This stops the immediate checkmate. The reply '+reply.san.slice(0,-1)+' is no longer legal.'
+  after.move(sameReply.lan)
+  if(!after.isCheckmate()){
+   const escape=after.moves({verbose:true}).find(m=>m.piece==='k')
+   if(escape)return 'After '+sameReply.san+', the king can escape to '+escape.to+' instead of being checkmated.'
+   if(after.inCheck())return 'After '+sameReply.san+', play '+after.moves()[0]+' to get out of check.'
+  }
+ }
+ return explain(move)
+}
+let showBest=getState().preferences.bestArrow!=='off'
+const currentPly=()=>preview?idx-1:idx
+function bestNow(v,bad){
+ const button=$('bestNow')
+ $('arrows').hidden=preview||!v?.move
+ $('arrows').setAttribute('aria-pressed',String(showBest||armed))
+ $('arrows').replaceChildren(icon(showBest||armed?'eye':'hidden'))
+ button.disabled=!v?.move
+ button.dataset.reply=String(bad&&!preview)
+ button.setAttribute('aria-pressed',String(armed))
+ if(!v?.move){
+  say('bestNow',v?.mate==='Mate'?'Checkmate':v?.mate==='Draw'?'Draw':'Finding best move…')
+  return
+ }
+ const side=pos[currentPly()].split(' ')[1]==='w'?'White':'Black'
+ say('bestNow',armed?'Play '+v.san+' ↗':'Best move · '+side+' '+v.san)
+ button.title=armed?'Play in a new variation':'Preview best move'
+ if((showBest||armed)&&!bad&&!preview)arrow(v.move,'currentBest')
+}
+$('bestNow').onclick=()=>{
+ stop()
+ if(armed){launchVariation(false);return}
+ clearSelection();armed=true
+ tipKey='';update()
+}
+$('arrows').onclick=()=>{
+ showBest=!(showBest||armed);armed=false;send('preference','bestArrow',showBest?'on':'off')
+ tipKey='';update()
+}
+function coach(a,v){
+ const key=[idx,preview,a?.move,v?.move,v?.mate,vals[idx]?.move].join('/')
+ if(key===tipKey)return
+ tipKey=key
+ board.querySelectorAll('.mark,.target,.reply,.attack,.checkline,.currentBest').forEach(el=>el.remove())
+ $('danger').hidden=true
+ const played=hist[idx-1],bad=['Blunder','Mistake','Inaccuracy'].includes(label(idx))
+ if(!preview&&played&&!bad&&symbols[label(idx)])gradeBadge(played,label(idx))
+ bestNow(v,bad)
+ $('grade').dataset.alert=String(!preview&&bad)
+ $('hint').hidden=!played||!a?.move||a.move===played.lan
+ say('hint',preview?'Back to the game':'Try '+(a?.san||'')+' instead')
+ if(!played){say('tip','');return}
+ const side=played.color==='w'?'White':'Black'
+ if(preview){
+  const move=new Chess(pos[idx-1]).move(a.move)
+  say('grade','Try '+move.san)
+  say('best',side+' · '+pieces[move.piece]+' from '+move.from+' to '+move.to)
+  say('tip',alternativeTip(move,vals[idx]))
+  return
+ }
+ if(!a||!v){say('tip','');return}
+ let text=explain(played)
+ if(bad&&v.move){
+  const reply=new Chess(pos[idx]).move(v.move)
+  showError(played,showBest||armed?reply:null)
+  const other=played.color==='w'?'Black':'White'
+  if(reply.san.endsWith('#'))text=other+' can checkmate with '+reply.san+'. Check the king’s escape squares first.'
+  else if(reply.captured)text=other+' can take the '+pieces[reply.captured]+' with '+reply.san+'. Look for a way to protect it or create a stronger threat.'
+  else if(reply.san.endsWith('+'))text=other+' can give check with '+reply.san+'. Check the king’s safety before moving.'
+  else text='Watch for '+reply.san+' from '+other+'. Compare the position after '+a.san+' before deciding.'
+ }else if(bad)showError(played)
+ say('tip',text)
+}
+function gradeMove(best,played,loss){
+ return best===played?'Best move':loss>=200?'Blunder':loss>=100?'Mistake':loss>=50?'Inaccuracy':'Good move'
+}
+const openings=['e4 e5 Nf3 Nc6 Bc4','e4 e5 Nf3 Nc6 Bb5','e4 c5 Nf3 d6','e4 e6 d4 d5','e4 c6 d4 d5','d4 d5 c4','d4 Nf6 c4 g6','c4 e5','Nf3 d5']
+function label(i){
+ if(!i)return 'Starting position'
+ let a=vals[i-1],b=vals[i]
+ if(!a||!b)return 'Analyzing…'
+ let loss=(a.cp-b.cp)*(i%2?1:-1)
+ const grade=gradeMove(a.move,hist[i-1].lan,loss)
+ if(grade==='Good move'&&i<=5&&pos[0].startsWith('rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w')){
+  const prefix=hist.slice(0,i).map(m=>m.san).join(' ')
+  if(openings.some(line=>(line+' ').startsWith(prefix+' ')))return 'Book move'
+ }
+ return grade
+}
+let chartDone=0,chartPath=''
+function graph(){
+ const x=i=>320*i/Math.max(1,hist.length)
+ $('cursor').setAttribute('d','M'+x(idx)+' 0v60')
+ if(chartDone===done)return
+ if(chartDone>done||chartDone<0){
+  chartDone=0;chartPath='M0 60';$('dots').replaceChildren()
+ }
+ const dots=document.createDocumentFragment()
+ for(let i=chartDone;i<done;i++){
+  const y=30-26*Math.tanh(vals[i].cp/450)
+  chartPath+=' L'+x(i)+' '+y
+  const grade=label(i)
+  if(!marks[grade]&&grade!=='Best move')continue
+  const dot=document.createElementNS('http://www.w3.org/2000/svg','circle')
+  dot.setAttribute('cx',x(i));dot.setAttribute('cy',y);dot.setAttribute('r',3)
+  dot.setAttribute('class',grade);dots.append(dot)
+ }
+ chartDone=done
+ $('dots').append(dots)
+ $('area').setAttribute('d',done?chartPath+' L'+x(done-1)+' 60Z':'')
+}
+$('evalChart').onclick=e=>{
+ const box=$('evalChart').getBoundingClientRect()
+ if(e.detail)go(Math.round(hist.length*(e.clientX-box.left)/box.width))
+ else $('errors').click()
+}
+$('advance').onclick=()=>go(idx+1)
+function update(){
+ let a=vals[idx-1],v=vals[idx]
+ if(preview)v=a
+ if(!preview)say('grade',label(idx))
+ say('score',v?v.mate||((v.cp>0?'+':'')+(v.cp/100).toFixed(2)):'…')
+ $('fill').style.height=(50+48*Math.tanh((v?.cp||0)/500))+'%'
+ if(!preview)say('best',idx?(playerColor===hist[idx-1].color?'You played ':idx%2?'White played ':'Black played ')+hist[idx-1].san+'  ·  Engine choice  '+(a?.san||'…'):'First choice  '+(v?.san||'…'))
+ coach(a,v)
+ if(armed&&v?.move){
+  const move=new Chess(pos[currentPly()]).move(v.move)
+  say('grade','Best move · '+move.san)
+  $('grade').dataset.alert='false'
+  say('best',pieces[move.piece]+' · '+move.from+' → '+move.to)
+  say('tip','Tap Play '+move.san+' to explore a variation. '+explain(move))
+ }
+ $('advance').disabled=idx===hist.length
+ $('branch').disabled=!v?.move
+ const ply=preview?idx-1:idx
+ $('resumeLine').hidden=!(savedLine?.ply===ply&&savedLine.fen===pos[ply])
+ say('branch',v?.move?'Explore '+v.san+' ↗':'Explore line')
+ graph()
+ // Each score resolves one more move. Avoid rebuilding the whole move list per position.
+ for(let i=graded+1;i<done;i++){
+  const l=label(i)
+  if(marks[l]&&(!playerColor||playerColor===hist[i-1].color))faults++
+  buttons[i].dataset.grade=l
+  buttons[i].dataset.mark=symbols[l]||''
+  buttons[i].title=l
+  graded=i
+ }
+ $('errors').disabled=!faults;say('errors',(playerColor?'My errors':faults?'Next error':'Errors')+' ('+faults+')')
+ $('progress').style.width=100*done/pos.length+'%'
+ say('status',done===pos.length?'Review complete · White perspective':'Stockfish 19 · '+done+' / '+pos.length+' positions')
+}
+let graded=0,faults=0
+
+let savedLine,reviewOwner,reviewRecord
+let selectionId=0,initializing=false,openingGame=false
+const main=document.querySelector('main')
+// Decode the local SVG sprite and lay out the starting pieces while history
+// is visible. There is no engine request or game selection in this path.
+let seeded=false
+subscribe('library',({rows})=>{
+ if(seeded||!rows.length||getState().screen!=='library')return
+ seeded=true
+ if(board.childElementCount)return
+ rev=false
+ document.body.classList.add('warm')
+ placeOpening(new Chess(),null,['White','Black'])
+})
+function placeOpening(game,first,players){
+ board.classList.add('firstPosition')
+ paintBoard(game,first,null,players,first?[first]:[])
+}
+function loading(value){
+ main.inert=value
+ main.classList.toggle('opening',value)
+ main.setAttribute('aria-busy',String(value))
+}
+subscribe('backgroundCount',count=>$('stopReviews').hidden=!count)
+subscribe('savedLine',line=>savedLine=line)
+subscribe('screen',screen=>{
+ if(screen!=='library')return
+ stop();selectionId++
+ document.body.classList.toggle('warm',!!reviewRecord&&done===pos?.length)
+ document.body.classList.remove('review')
+ loading(false)
+ if(idx===1)$('moves').scrollTop=0
+ if(window.scrollY)window.scrollTo(0,0)
+})
+subscribe('opening',({first,game,owner})=>{
+ stop();selectionId++
+ reviewOwner=null;reviewRecord=null
+ rev=game.black.username.toLowerCase()===owner
+ const players=[game.white.username,game.black.username]
+ document.body.classList.add('review')
+ loading(true)
+ placeOpening(new Chess(first.after),first,players)
+ $('bar').style.transform=rev?'rotate(180deg)':''
+ $('fill').style.height='50%'
+ say('bestNow','Finding best move…')
+ say('grade',first.san);say('score','…')
+ say('best','White played '+first.san);say('tip','')
+ say('meta','');say('accuracy','');say('status','Reading moves…')
+ $('progress').style.width='0%'
+ $('grade').dataset.alert='false'
+ $('arrows').hidden=$('danger').hidden=$('hint').hidden=$('resumeLine').hidden=true
+ $('moves').replaceChildren()
+ window.scrollTo(0,0)
+})
+subscribe('analysis',({reset,state,values,evaluated,official})=>{
+ if(reset){
+  armed=false;clearSelection();tipKey=''
+  graded=0;faults=0;chartDone=-1
+  buttons.forEach((button,i)=>{
+   button.textContent=hist[i-1].san.replace(/^[KQRBN]/,p=>'♔♕♖♗♘'['KQRBN'.indexOf(p)])
+   button.title='Analyzing…';button.dataset.grade='';button.dataset.mark=''
+  })
+ }
+ vals=values;done=vals.length
+ if(openingGame&&reset){openingGame=false;initializing=true;go(1);initializing=false}
+ else if(preview&&reset&&!vals[idx-1])draw(idx)
+ else update()
+ if(state==='failed')say('status','Engine unavailable. Reopen the game to retry.')
+ if(state!=='done'&&evaluated!=null){
+  say('status','Stockfish 19 · '+evaluated+' / '+pos.length+' positions')
+  $('progress').style.width=evaluated*100/pos.length+'%'
+ }
+ if(done===pos.length){
+  const scores=official||estimateAccuracy(hist,vals)
+  say('accuracy',(official?'Chess.com':'Est. accuracy')+'   ♔ '+(scores[0]??'—')+'   ♚ '+(scores[1]??'—'))
+ }else say('accuracy','')
+})
+function stop(){clearInterval(timer);timer=null;say('play','▶')}
+function go(i){stop();draw(Math.min(hist.length,Math.max(0,i)))}
+
+subscribe('review',({data,owner:who,record,saved,reuse})=>{
+ const {h,g,positions}=data
+ loading(false)
+ const canReuse=reuse&&hist===h&&reviewOwner===who
+ savedLine=saved
+ reviewRecord=record
+ reviewOwner=who
+ hist=h;pos=positions;names=[g.White,g.Black].map((x,i)=>!x||x==='?'?(i?'Black':'White'):x)
+ const priorOrientation=rev
+ rev=names[1].toLowerCase()===who.toLowerCase()
+ playerColor=rev?'b':names[0].toLowerCase()===who.toLowerCase()?'w':null
+ const date=/^[0-9]{4}/.test(g.Date)?g.Date:''
+ say('meta',[date,Math.ceil(h.length/2)+' moves',g.Result||'*'].filter(Boolean).join('  ·  '))
+ if(canReuse){
+  const scrolled=window.scrollY>0
+  document.body.classList.add('review')
+  if(idx!==1||preview||armed||inspection||priorOrientation!==rev){preview=true;go(1)}
+  if(scrolled)window.scrollTo(0,0)
+  return
+ }
+ const fragment=document.createDocumentFragment();buttons=[];let row
+ h.forEach((m,j)=>{if(!(j%2)){row=document.createElement('div');row.textContent=(1+j/2)+'.';fragment.append(row)}
+ let b=document.createElement('button');b.onclick=()=>go(j+1);row.append(b);buttons[j+1]=b})
+ $('moves').replaceChildren(fragment)
+ idx=0;preview=false;openingGame=true
+ document.body.classList.add('review')
+ if(window.scrollY)window.scrollTo(0,0)
+})
+
+$('speed').onchange=()=>{
+ send('preference','speed',Number($('speed').value))
+ if(preview)draw(idx)
+ send('reanalyze')
+}
+$('flip').onclick=()=>dispatch('cursor',cursor=>({...cursor,flipped:!cursor.flipped}))
+$('hint').onclick=()=>{stop();draw(idx,!preview);window.scrollTo(0,0)}
+$('play').onclick=()=>{if(timer)return stop();if(preview)draw(idx);if(idx===hist.length)go(0);say('play','Ⅱ');timer=setInterval(()=>{draw(idx+1);if(idx===hist.length)stop()},1050)}
+$('errors').onclick=()=>{for(let j=1;j<=hist.length;j++){let i=(idx+j-1)%hist.length+1;if((!playerColor||hist[i-1].color===playerColor)&&marks[label(i)])return go(i)}}
+for(let [id,f] of Object.entries({start:()=>0,end:()=>hist.length,next:()=>idx+1,prev:()=>idx-1}))$(id).onclick=()=>go(f())
+document.onkeydown=e=>{if(!main.inert&&!document.querySelector('dialog[open]')&&document.body.classList.contains('review')&&!document.body.classList.contains('practice')&&['ArrowLeft','ArrowRight'].includes(e.key))go(idx+(e.key==='ArrowLeft'?-1:1))}
+
+$('open').onclick=()=>send('closeReview')
+$('stopReviews').onclick=()=>send('stopReviews')
+function clearSelection(){
+ inspection='';selectionId++
+ board.querySelectorAll('.selected,.destination').forEach(el=>el.remove())
+}
+function chooseMove(legal,play){
+ if(!legal.length)return
+ if(legal.length===1){play(legal[0]);return}
+ const dialog=$('promotion')
+ say('promoDetail','Choose a piece for '+legal[0].to+'.')
+ for(const button of dialog.querySelectorAll('button[value]')){
+  const move=legal.find(m=>m.promotion===button.value)
+  button.querySelector('svg')?.remove()
+  button.insertAdjacentHTML('afterbegin','<svg aria-hidden="true" viewBox="-2 -2 44 44"><use href="standard.svg#'+move.color+move.promotion+'"/></svg>')
+  button.onclick=()=>{dialog.close();play(move)}
+ }
+ dialog.showModal()
+}
+board.addEventListener('click',async event=>{
+ if(document.body.classList.contains('practice'))return
+ stop()
+ const box=board.getBoundingClientRect()
+ const x=Math.floor((event.clientX-box.left)*8/box.width),y=Math.floor((event.clientY-box.top)*8/box.height)
+ const square='abcdefgh'[rev?7-x:x]+(rev?y+1:8-y)
+ const game=new Chess(pos[currentPly()]),from=inspection
+ clearSelection()
+ if(armed){armed=false;tipKey='';update()}
+ if(from===square)return
+ if(game.get(square)?.color===game.turn()){
+  inspection=square;highlight(square,'selected')
+  const request=selectionId
+  const legal=await send('legal',game.fen(),square).catch(()=>[])
+  if(request!==selectionId||inspection!==square||getState().screen!=='review')return
+  for(const m of new Map(legal.map(m=>[m.to,m])).values())highlight(m.to,m.captured?'destination take':'destination')
+ }else if(from){
+  const request=selectionId
+  const legal=await send('legal',game.fen(),from).catch(()=>[])
+  if(request===selectionId&&getState().screen==='review')chooseMove(legal.filter(m=>m.to===square),move=>launchVariation(false,move.lan))
+ }
+})
+function launchVariation(resume,manual){
+ const ply=currentPly(),choice=manual||vals[ply]?.move
+ if(!choice&&!resume)return
+ const orientation=rev,wasPreview=preview,owner=reviewOwner
+ stop();armed=false;clearSelection()
+ send('playFrom',pos[ply],hist.slice(0,ply),choice,resume?savedLine:null,state=>{
+  savedLine=state.moves.length||state.future?.length?{...state,ply,fen:pos[ply]}:null
+  send('saveLine',savedLine)
+ },()=>{
+  rev=orientation;reviewOwner=owner
+  draw(idx,wasPreview)
+  if(done!==pos.length)send('reanalyze')
+  window.scrollTo(0,0)
+ },{flipped:orientation,knownBest:choice===vals[ply]?.move,original:hist[ply]?.san})
+}
+$('branch').onclick=()=>launchVariation(false)
+$('resumeLine').onclick=()=>launchVariation(true)
+
+ function paint(game,last,delta,players,flipped,history){
+  board.classList.remove('firstPosition')
+  rev=flipped;reviewOwner=null
+  paintBoard(game,last,delta,players,history)
+ }
+ return {paint,explain,pieces,gradeMove,gradeBadge,chooseMove,highlight,arrow,stop}
+}

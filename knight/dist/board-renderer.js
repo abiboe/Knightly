@@ -40,11 +40,11 @@ function paintBoard(game,m,delta,players,history){
  if(k<0&&delta===1&&m?.promotion&&s===m.to)k=old.findIndex(e=>e.dataset.s===m.from)
  if(k<0&&delta===-1&&t[1]==='p'&&s[1]===(t[0]==='w'?'7':'2'))
   k=old.findIndex(e=>e.dataset.type[0]===t[0]&&e.dataset.s[1]===(t[0]==='w'?'8':'1'))
- if(k>=0&&Math.abs(delta)<=1){
+ if(k>=0&&(delta===null||Math.abs(delta)<=1)){
   e=old.splice(k,1)[0]
   if(e.dataset.type!==t)e.querySelector('use').setAttribute('href','standard.svg#'+t)
-  measureSlide(e)
-  if(Number(motion.value)&&e.animate&&!matchMedia('(prefers-reduced-motion: reduce)').matches){
+  if(delta!==null)measureSlide(e)
+  if(delta!==null&&Number(motion.value)&&e.animate&&!matchMedia('(prefers-reduced-motion: reduce)').matches){
    const sprite=e.querySelector('svg')
    sprite.getAnimations().forEach(animation=>animation.cancel())
    sprite.animate([{scale:'1'},{scale:'1.055',offset:.42},{scale:'1'}],{duration:Number(motion.value),easing:'ease-out'})
@@ -55,7 +55,7 @@ function paintBoard(game,m,delta,players,history){
   board.append(e)
  }
  // Re-inserting a moving piece cancels its in-flight CSS transition in WebView.
- e.dataset.type=t;e.dataset.s=s;e.classList.add('moving');place(e,s)
+ e.dataset.type=t;e.dataset.s=s;e.classList.toggle('moving',delta!==null&&k>=0);place(e,s)
  }
  old.forEach(e=>{
   if(delta===1&&m?.captured&&e.dataset.type===(m.color==='w'?'b':'w')+m.captured){

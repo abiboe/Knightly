@@ -85,7 +85,15 @@ Compare the installed SHA-256 with the build hash. Check the example in the [REA
 & $adb -d logcat -d -s KnightlyEngine:I KnightlyReview:I
 ```
 
-The memory command reports the app process. A separate WebView renderer can hold substantial additional memory. A KnightlyTiming line gives the in-memory score hit flag, then milliseconds for the click handler, the next frame callback and a task from that callback. It estimates responsiveness. It cannot measure physical screen latency. KnightlyMotion prints the chosen duration and distinct sampled positions for up to three slides when measurement is enabled.
+The memory command reports the app process. A separate WebView renderer can hold substantial additional memory. Each KnightlyTiming line contains a category and three elapsed times measured from the start of the click handler. The times record completion of the rendering code, the next animation frame callback and the task posted from that callback. They estimate app responsiveness. They cannot measure physical screen latency. KnightlyMotion prints the chosen duration and distinct sampled positions for up to three slides when measurement is enabled.
+
+| Category | Measurement |
+| --- | --- |
+| 0 | First board without an in-memory analysis hit. May already have a parsed PGN. |
+| 1 | Opening a game with scores in memory. The first tap after launch can also be a hit. |
+| 2 | All moves available for navigation after a separate opening position. Always paired with 0 for that tap. |
+
+For an unparsed test open a game outside the first four history entries after restarting the app. Record both 0 and 2, then measure the top game separately on a fresh launch. A completed Stockfish review takes longer and has its own progress indicator.
 
 ## Troubleshooting
 

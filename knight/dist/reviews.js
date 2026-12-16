@@ -152,15 +152,20 @@ export function setupReviews({Chess,cache,recall,remember,lookup,changed,validat
   if(paused)suspend()
   else pump()
  }
- function restore(game,parse){
+ const restoring=new Set()
+ async function restore(game,parse){
   const speed=pending.get(game.id)
-  if(!speed||byId.has(game.id)||!game.supported)return
+  if(!speed||byId.has(game.id)||!game.supported||restoring.has(game.id))return
+  restoring.add(game.id)
   try{
    const ticket=native.existing(game.id)
    if(native.available&&!ticket){pending.delete(game.id);persist();return}
-   const task=request(parse(game.pgn),game,speed,true,ticket)
+   const parsed=await parse(game.pgn)
+   if(byId.has(game.id)||!pending.has(game.id))return
+   const task=request(parsed,game,speed,true,ticket)
    if(task.state==='done')changed(task)
   }catch{pending.delete(game.id);persist()}
+  finally{restoring.delete(game.id)}
  }
  document.addEventListener('visibilitychange',()=>{if(document.hidden&&active)checkpoint(active)})
  return {request,focus,pause,restore,status:id=>byId.get(id),stop:native.stop,backgroundCount:native.size}

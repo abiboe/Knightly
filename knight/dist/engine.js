@@ -7,13 +7,17 @@ export function createEngine(transport){
   postMessage(command){endpoint.postMessage(command)},
   analyze(position,limits){api.postMessage('position '+position);api.postMessage('go '+limits)},
   stop(){endpoint.postMessage('stop')},
-  quit(){listeners.clear();endpoint.terminate()},
+  quit(){listeners.clear();endpoint.onmessage=endpoint.onerror=null;endpoint.terminate()},
   terminate(){api.quit()},
   subscribe(fn){listeners.add(fn);return ()=>listeners.delete(fn)}
  }
  endpoint.onmessage=event=>{
   const type=event.data.split(' ')[0]
   for(const fn of listeners)fn({type,data:event.data})
+  if(type==='info'){
+   const depth=event.data.match(/\bdepth (\d+)/)?.[1]
+   if(depth)for(const fn of listeners)fn({type:'progress',depth:Number(depth)})
+  }
   api.onmessage?.(event)
  }
  endpoint.onerror=error=>api.onerror?.(error)

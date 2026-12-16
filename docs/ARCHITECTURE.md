@@ -8,8 +8,9 @@ Knightly runs on the phone. A Java activity hosts the bundled HTML, CSS and Java
 flowchart TD
   Android["Android activity · Main.java"] --> UI["WebView · board, library and practice"]
   API["Chess.com public API"] --> Sync["Sync coordinator · conditional requests"]
-  Sync --> Core["App controller and screen store"]
-  Core <--> UI
+  Sync --> Core["Action handlers and screen store"]
+  UI -->|User actions| Core
+  Core -->|Immutable snapshots| UI
   PGN["Local PGN file or pasted moves"] --> UI
   Core <--> Rules["chess.js · parsing and validation worker"]
   Core <--> Queue["reviews.js · review queue"]
@@ -38,13 +39,18 @@ flowchart TD
 | `android/NativeEngine.java`, `android/native/knightly.cpp` | Typed WebView bridge, AssetManager network validation, JNI and engine callbacks |
 | `android/ReviewForegroundService.java` | Explicitly requested jobs, progress notification, cancellation and private result files |
 | `knight/dist/engine.js` | Android adapter, browser worker transport and injectable test transport |
-| `knight/dist/store.js`, `board-renderer.js` | Frozen screen snapshots, subscriptions, SVG piece reuse, transform transitions and Web Animations |
-| `knight/dist/chess-client.js`, `chess-worker.js` | Parse history PGNs and check native recommendations with chess.js off the UI thread |
+| `knight/dist/store.js` | Action handlers, immutable transitions, deep-frozen snapshots and subscriptions |
+| `knight/dist/board-renderer.js` | SVG piece reuse, transform transitions and Web Animations |
+| `knight/dist/library-view.js`, `practice-view.js` | Render snapshots, collect taps, handle drag and send actions |
+| `knight/dist/review-view.js`, `settings-view.js` | Review display, navigation, coaching, settings, file pickers and sound |
+| `knight/dist/chess-client.js`, `chess-worker.js`, `rules.js` | Parse imported and archived PGNs, generate legal destinations and validate native recommendations off the UI thread |
 | `knight/dist/repository.js`, `sync.js` | Schema migration, backup, conditional requests, retry policy and per-profile month cursor |
 | `android/build-debug.ps1` | Separate application ID, compilation, packaging, signing and verification |
 | `knight/dist/index.html`, `library.css` | Screens, board layers, responsive styles and controls |
-| `knight/dist/app.js` | Archive sync, review state, score cache, coaching, board rendering and audio |
-| `knight/dist/library.js` | Rating history, list and board views, per-profile favorites, accuracy storage |
+| `knight/dist/app.js` | Connect the store, controllers, views and adapters at startup |
+| `knight/dist/history.js` | Profile selection, cached startup, monthly archive coordination and stale-request protection |
+| `knight/dist/session.js` | Deduplicate parsing, cancel stale opens, coordinate foreground and background reviews and record timings |
+| `knight/dist/library.js` | Derive library rows, filters, favorites and accuracy from stored records |
 | `knight/dist/practice.js` | Legal local moves, engine jobs, grading, hints, undo and variations |
 | `knight/dist/reviews.js` | Shared review queue, position searches, prioritization and recovery |
 | `knight/dist/sw.js` | Offline asset cache on web origins. The Android host serves assets directly |
@@ -54,7 +60,7 @@ flowchart TD
 
 1. Sync shows up to 30 games from the last cached month while requesting the public archive index. An in-place refresh leaves current games visible. Only one monthly network request runs at a time. Newest and current months refresh first. Other months use a seven-day cache. A generation counter prevents stale UI updates after a profile switch.
 2. The library creates 30 rows at a time. Board mode renders the final FEN directly using the existing SVG sprite. Rating change uses up to 30 recent rated standard games. Player names and metadata enter the DOM as text.
-3. During idle time the app parses the newest supported game and looks for previous scores. This does not start Stockfish. Selecting a game loads the main line with chess.js. Positions are indexed by half-move, with index zero for the initial position.
+3. As the first rows arrive the app prepares the SVG board and starts parsing the newest supported game. Idle callbacks can prepare three more games. This does not start Stockfish. A tap shares any in-flight parse. For an unparsed standard opening, chess.js checks the first move and renders the resulting position immediately. The complete PGN runs in a worker. The opening screen disables navigation until the full move list is verified. Nonstandard starts wait for the full parse. A request token prevents late replies from reopening a game after Back or a profile change. Positions are indexed by half-move, with zero for the initial position.
 4. Quick uses 75 ms per position, Deep uses 450 ms. Native Android searches use Stockfish's C++ API. Browser searches use UCI through a WASM worker. Full 19 results from v1.1 remain readable under the same budget, starting FEN and moves. Lite results use separate cache keys.
 5. Each update appends newly completed grades and graph points. Existing piece elements slide using CSS transforms. Animated adjacent moves reuse elements, including the rook when castling. Long jumps load the destination directly. Captures are derived from the move prefix. Material is counted on the current board, so promotion changes the lead.
 6. A branch starts from the displayed FEN and uses the original prefix for capture history. A separate variation key stores the branch point, mode, orientation, side, level, moves and remaining continuation. Returning restores the selected move and comparison mode. Repetition tracking starts at the branch FEN.
@@ -82,11 +88,17 @@ Android ships two ARM64 libraries built from the Stockfish 19 tag. The bridge pi
 
 Web builds use the single-threaded WebAssembly worker. Consecutive reviews reuse it after a new-game reset. Practice and variations pause the browser queue. Web checkpoints are written every eight positions, when hidden and on interruption.
 
-The screen store publishes immutable top-level library and practice snapshots. The controller still owns board navigation, live chess objects and some DOM bindings. Interactive move validation stays synchronous for touch latency. The worker parses history PGNs and validates native review moves. IndexedDB v2 preserves the original months store and adds preferences and sync metadata. A localStorage mirror keeps synchronous settings compatible with v1.1.
+## State boundaries
+
+Each action goes to a registered handler. The store publishes immutable snapshots for the archive, library rows, filters, profile, review, cursor, analysis, and practice screens. Views subscribe and send user actions. Game records contain no DOM nodes. Rendering handles, transient gestures, timers, chess.js instances, and engine queues stay outside the snapshots. The controllers own those resources and publish the results through the store. Tests check that the presentation modules cannot call network, storage or engine APIs directly.
+
+The worker generates legal destinations. The controller checks the position again when applying a move to the live chess.js game. A selection counter discards late results if the board has changed. IndexedDB v2 preserves the original months store and adds preferences and sync metadata. A localStorage mirror keeps synchronous settings compatible with v1.1.
+
+## Strength and analysis budgets
 
 - **250–1310** — depth 2 to 7, up to eight variations and a deterministic schedule for choosing lower-ranked lines. The allowed loss grows at lower settings. These values are approximate.
 - **1320–3190** — the engine's native UCI_Elo range with UCI_LimitStrength enabled.
 - **3200+ · Max** — UCI_LimitStrength disabled, Skill Level 20, two seconds per move. The label denotes the endpoint of the slider, not a guaranteed Elo.
 - **Best move** — 550 ms, unrestricted, single variation. Ordinary practice grading checks the position before and after a player's move at depth 7 with a 160 ms time budget per search. A move accepted from the hint is recognized directly.
 
-The initial worker load can take longer than the search budget. Eight recent parsed games and eight score sets stay in memory. IndexedDB holds archive months and completed reviews. See [Privacy](PRIVACY.md) for storage details.
+The initial worker load can take longer than the search budget. Twelve recent parsed games and twelve score sets stay in memory. IndexedDB holds archive months and completed reviews. See [Privacy](PRIVACY.md) for storage details.

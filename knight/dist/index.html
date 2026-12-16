@@ -114,7 +114,9 @@ header i{height:38px;width:38px}header .icon{width:28px;height:28px}
 #games b.Loss{color:#ffac9a}#games b.Draw{color:#becad3}
 .format{width:36px;height:36px;background:#ffffff09;border-radius:11px;flex:none}
 #games b .icon{width:14px;color:#91aaa7}
-#board .piece{transition:transform var(--glide,280ms) cubic-bezier(.32,.08,.26,1);will-change:transform}
+#board .piece{transition:transform var(--glide,280ms) cubic-bezier(.32,.08,.26,1)}
+#board .piece.moving{will-change:transform}
+#board.firstPosition .piece{transition:none}
 #board .piece svg{display:block;width:100%;height:100%}
 #board .captured{transition:opacity calc(var(--glide,280ms)*.32) calc(var(--glide,280ms)*.48)}
 #board.instant .landing{animation:none}
@@ -201,4 +203,4 @@ header i{height:38px;width:38px}header .icon{width:28px;height:28px}
 @media(max-width:370px){.controls button{font-size:13px}#practicePanel .row{gap:5px}}
 </style>
 <link rel=stylesheet href=library.css>
-<script type=module src=app.js?v=40></script>
+<script type=module src=app.js?v=41></script>

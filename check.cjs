@@ -3,13 +3,14 @@ const w=new JSDOM(fs.readFileSync('knight/dist/index.html','utf8'),{url:'https:/
 w.addEventListener('error',()=>{process.exitCode=1})
 w.Chess=Chess;w.indexedDB=require('fake-indexeddb').indexedDB;w.Worker=class{postMessage(){}terminate(){}};w.scrollTo=()=>{}
 w.fetch=async url=>({ok:true,json:async()=>url.endsWith('archives')?{archives:['2025/01','2025/02','2025/03','2025/04']}:url.endsWith('stats')?{chess_blitz:{last:{rating:1400}}}:{games:Array.from({length:11},(_,i)=>({white:{username:'user',result:'win'},black:{username:'other'+i,rating:1210},time_class:'blitz',end_time:1700000000+i,pgn:'[White "user"]\n[Black "other"]\n\n1. e4 e5 2. Nf3',rules:'chess'}))}})
-w.eval(['board-renderer','repository','sync','store','chess-client','engine','library','practice','reviews','app'].map(name=>fs.readFileSync('knight/dist/'+name+'.js','utf8').replaceAll('export function','function').replace(/^import .*/gm,'')).join('\n')+`
-window.sync=sync
+w.eval(['board-renderer','repository','sync','store','rules','chess-client','engine','library','history','session','practice','reviews','library-view','settings-view','practice-view','review-view','app'].map(name=>fs.readFileSync('knight/dist/'+name+'.js','utf8').replaceAll('export function','function').replace(/^import .*/gm,'')).join('\n')+`
+window.sync=historyController.sync
 window.testAccuracy=estimateAccuracy
-window.testLibrary=library
+window.testLibrary={...library,card:g=>libraryView.card({game:g,...library.describe(g)},false)}
 window.scoreFixture=loss=>{
- vals=[{cp:0,move:'d2d4',san:'d4'},{cp:-loss,move:'e7e5',san:'e5'}]
- graded=0;faults=0;done=2;draw(1)
+ const values=[{cp:0,move:'d2d4',san:'d4'},{cp:-loss,move:'e7e5',san:'e5'}]
+ store.dispatch('cursor',{ply:1,preview:false})
+ store.dispatch('analysis',{values,reset:true})
 }`)
 let el=id=>w.document.getElementById(id)
 ;(async()=>{
@@ -40,7 +41,7 @@ let el=id=>w.document.getElementById(id)
  el('search').value='other3'
  el('search').oninput()
  assert.equal(el('games').children.length,4)
- el('games').querySelector('.gameOpen').click()
+ await el('games').querySelector('.gameOpen').onclick()
  assert(w.document.body.classList.contains('review'))
  for(const [loss,grade,mark] of [[50,'Inaccuracy','?!'],[100,'Mistake','?'],[200,'Blunder','??']]){
   w.scoreFixture(loss)

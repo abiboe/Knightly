@@ -1,7 +1,10 @@
+import {chessRequest} from './rules.js'
 export function createChessClient(){
+ const local=typeof Worker!=='function'||!Worker.prototype.addEventListener
  let worker,serial=0
  const pending=new Map()
  function send(message){
+  if(local)return Promise.resolve().then(()=>chessRequest(message))
   return new Promise((resolve,reject)=>{
    if(!worker){
     worker=new Worker('chess-worker.js',{type:'module'})
@@ -31,5 +34,5 @@ export function createChessClient(){
   for(const move of parsed.h)Object.setPrototypeOf(move,methods)
   return parsed
  }
- return {parse,validate:(positions,results)=>send({type:'validate',positions,results})}
+ return {parse,legal:(fen,from)=>send({type:'legal',fen,from}),validate:(positions,results)=>send({type:'validate',positions,results})}
 }

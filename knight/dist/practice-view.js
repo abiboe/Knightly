@@ -1,0 +1,156 @@
+// View state comes from the store. Pointer capture and animation belong here.
+export function mountPractice(ui){
+ const {$,board,say,arrow,highlight,paint,store,gradeBadge}=ui
+ const {subscribe,send}=store
+ let pointer=null
+ function showStrength(input,output,value){
+  input.value=value
+  const text=value===3200?'3200+ · Max':value<1320?'≈ '+value:String(value)
+  say(output,text)
+  input.setAttribute('aria-valuetext',value===3200?'3200, full strength':'About '+value)
+ }
+ subscribe('practice',state=>{
+  say('turn',state.title);say('advice',state.detail)
+  $('ask').disabled=state.disabled
+  $('ask').setAttribute('aria-pressed',String(state.hint))
+  say('ask',state.action)
+  $('hideHint').hidden=state.hideHint
+  $('retryEngine').hidden=!state.failed
+  $('undo').disabled=!state.undo
+  $('gameReview').disabled=!state.review
+  $('forward').disabled=!state.forward
+ })
+
+ subscribe('practiceTitle',({resume})=>say('practiceTitle',resume?'Resume Stockfish game':'Play Stockfish'))
+ subscribe('practiceGrade',grade=>{
+  $('feedback').hidden=!grade
+  if(!grade)return
+  say('feedback',grade.text)
+  $('feedback').dataset.grade=grade.label
+  if(grade.played)gradeBadge(grade.played,grade.label)
+ })
+ subscribe('lineEval',({score,height,continuation})=>{
+  say('lineScore',score)
+  if(height)$('fill').style.height=height
+  say('continuation',continuation)
+ })
+ subscribe('practiceMarkers',({king,selected,hint,targets})=>{
+  board.querySelectorAll('.selected,.destination,.suggestion,.checkline').forEach(el=>el.remove())
+  if(king)highlight(king,'checkline')
+  if(selected){
+   highlight(selected,'selected')
+   for(const {to,captured} of targets)highlight(to,captured?'destination take':'destination')
+  }
+  if(hint)arrow(hint)
+ })
+ subscribe('practiceBoard',({fen,played,delta,players,flipped,history,branch,moves,future})=>{
+  paint(new ui.Chess(fen),played,delta,players,flipped,history)
+  if(branch){
+   $('bar').style.transform=flipped?'rotate(180deg)':''
+   say('lineRoot',branch.original?'Game · '+branch.original:'From game end')
+   $('timeline').replaceChildren(...[null,...moves,...future].map((m,index)=>{
+    const button=document.createElement('button')
+    button.textContent=m?m.before.split(' ')[5]+(m.color==='w'?'. ':'… ')+m.san:'Start'
+    button.setAttribute('aria-current',String(index===moves.length))
+    button.onclick=()=>send('seek',index)
+    return button
+   }))
+   const current=$('timeline').children[moves.length]
+   $('timeline').scrollLeft=current.offsetLeft-$('timeline').clientWidth/2
+   return
+  }
+  say('notation',(branch?'Variation · ':'')+moves.map((m,i)=>(m.color==='w'?m.before.split(' ')[5]+'. ':i===0?m.before.split(' ')[5]+'… ':'')+m.san).join('  '))
+  $('notation').scrollTop=$('notation').scrollHeight
+ })
+
+ subscribe('practiceScreen',({active,branch,both})=>{
+  clearDrag()
+  board.replaceChildren()
+  document.body.classList.toggle('practice',active)
+  document.body.classList.toggle('exploring',both)
+  if(active)document.body.classList.add('review')
+  $('mode').hidden=$('linePanel').hidden=!branch
+  $('notation').hidden=branch
+  $('restart').hidden=$('gameReview').hidden=branch
+  $('returnLine').hidden=!branch
+  say('open',branch?'‹ Review':'‹ My games')
+  if(active)window.scrollTo(0,0)
+ })
+ subscribe('practiceMode',({both})=>{
+  clearDrag()
+  document.body.classList.toggle('exploring',both)
+  $('forward').hidden=!both
+  $('lineScore').hidden=$('continuation').hidden=!both
+  $('both').setAttribute('aria-pressed',String(both))
+  $('opponent').setAttribute('aria-pressed',String(!both))
+  say('undo',both?'‹ Back':'↶ Undo')
+ })
+ subscribe('practiceSetup',({side,level,replace})=>{
+  $('side').querySelector('[value="'+(side||'w')+'"]').checked=true
+  showStrength($('level'),'setupLevel',level??800)
+  $('replaceNote').hidden=!replace
+  $('setup').showModal()
+ })
+ $('level').oninput=e=>showStrength(e.target,'setupLevel',e.target.valueAsNumber)
+ $('startGame').onclick=()=>{
+  const color=$('side').querySelector('input:checked').value
+  $('setup').close()
+  send('startGame',color,$('level').value)
+ }
+ $('cancelGame').onclick=()=>$('setup').close()
+ $('open').addEventListener('click',event=>{
+  if(send('leavePractice'))event.stopImmediatePropagation()
+ },{capture:true})
+ $('returnLine').onclick=()=>$('open').click()
+ for(const id of ['practice','restart','both','opponent','forward','practiceFlip','retryEngine','ask','hideHint','undo','gameReview']){
+  $(id).onclick=()=>send(id)
+ }
+ function square(event){
+  const {flipped}=store.getState().practiceBoard
+  const bounds=board.getBoundingClientRect()
+  const x=Math.floor(8*(event.clientX-bounds.left)/bounds.width)
+  const y=Math.floor(8*(event.clientY-bounds.top)/bounds.height)
+  if(x<0||y<0||x>7||y>7)return ''
+  return 'abcdefgh'[flipped?7-x:x]+(flipped?y+1:8-y)
+ }
+ function clearDrag(){
+  if(pointer?.piece){
+   pointer.piece.classList.remove('dragged')
+   pointer.piece.style.translate=''
+  }
+  pointer=null
+ }
+ board.addEventListener('pointerdown',e=>{
+  if(!store.getState().practiceScreen?.active||!store.getState().practice.canMove||!e.isPrimary||e.button!==0)return
+  const from=square(e)
+  if(!from)return
+
+  const {own,previous}=send('selectSquare',from)
+  if(!own&&!previous)return
+  const piece=own?board.querySelector('.piece:not(.captured)[data-s="'+from+'"]'):null
+  pointer={id:e.pointerId,x:e.clientX,y:e.clientY,from,piece,previous}
+  board.setPointerCapture(e.pointerId)
+ })
+ board.addEventListener('pointermove',e=>{
+  if(!pointer?.piece||pointer.id!==e.pointerId)return
+  const dx=e.clientX-pointer.x,dy=e.clientY-pointer.y
+  if(Math.hypot(dx,dy)<5&&!pointer.dragging)return
+  pointer.dragging=true
+  pointer.piece.classList.add('dragged')
+  pointer.piece.style.translate=dx+'px '+dy+'px'
+ })
+ board.addEventListener('pointercancel',clearDrag)
+ board.addEventListener('pointerup',e=>{
+  if(pointer?.id!==e.pointerId)return
+  const {previous,from,piece,dragging}=pointer,to=square(e)
+  clearDrag()
+
+  const dropped=()=>{if(dragging&&piece?.dataset.s===to){
+   for(const animation of piece.getAnimations())if(animation.transitionProperty==='transform')animation.cancel()
+  }}
+  send('drop',from,to,previous,!!piece,dragging,dropped)
+ })
+ subscribe('practiceReset',clearDrag)
+ subscribe('practiceExit',()=>$('open').click())
+ subscribe('practiceLayout',()=>{void board.offsetWidth})
+}

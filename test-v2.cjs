@@ -5,6 +5,35 @@ const {indexedDB}=require('fake-indexeddb')
 const w=new JSDOM('',{url:'https://appassets.androidplatform.net/',runScripts:'outside-only'}).window
 w.indexedDB=indexedDB
 w.eval(['engine','repository','sync','store'].map(name=>fs.readFileSync('knight/dist/'+name+'.js','utf8').replaceAll('export function','function')).join('\n'))
+function architecture(){
+  const store=w.createStore()
+  const renders=[]
+  const unsubscribe=store.subscribe('screen',next=>renders.push(next))
+  store.on('open',name=>store.dispatch('screen',{rows:[{name}]}))
+  store.send('open','first')
+  const first=store.getState()
+  store.dispatch('screen',prior=>({...prior,rows:[...prior.rows,{name:'second'}]}))
+  unsubscribe()
+  store.send('open','third')
+  assert.equal(renders.length,2)
+  assert.ok(Object.isFrozen(first.screen.rows[0]))
+  assert.equal(first.screen.rows.length,1)
+  assert.equal(renders[1].rows.length,2)
+  for(const name of ['library-view','practice-view','review-view','settings-view','board-renderer']){
+    const source=fs.readFileSync('knight/dist/'+name+'.js','utf8')
+    assert.doesNotMatch(source,/\b(localStorage|indexedDB|fetch|createEngine|KnightlyNative|Worker|createRepository)\b/,name)
+  }
+  for(const name of ['practice','library','history','session']){
+    assert.doesNotMatch(fs.readFileSync('knight/dist/'+name+'.js','utf8'),/\bdocument\.|\bwindow\.|\$\('/,name)
+  }
+  const calls=[]
+  const mock={postMessage:cmd=>calls.push(cmd),terminate:()=>calls.push('quit')}
+  const engine=w.createEngine(mock)
+  engine.analyze('startpos','depth 2')
+  engine.stop();engine.quit()
+  assert.deepEqual(calls,['position startpos','go depth 2','stop','quit'])
+}
+architecture()
 async function migration(){
   const old=indexedDB.open('knightly-games',1)
   old.onupgradeneeded=()=>old.result.createObjectStore('months').put({original:true},'old')
@@ -42,10 +71,10 @@ async function adapter(){
   assert.equal(command[2],'e2e4')
   assert.equal(command[3],550)
   w.knightlyResult(command[0],'info depth 10 score cp 10\nbestmove e7e5')
-  assert.deepEqual(events,['info','bestmove'])
+  assert.deepEqual(events,['info','progress','bestmove'])
   engine.analyze('startpos','depth 7 movetime 160')
   engine.stop();w.knightlyResult(command[0],'bestmove e2e4')
-  assert.equal(events.length,2)
+  assert.equal(events.length,3)
   engine.quit()
   const task={records:new Map(),values:[],positions:['start'],speed:75}
   const finished=new Promise(resolve=>{
