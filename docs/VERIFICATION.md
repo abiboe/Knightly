@@ -30,6 +30,8 @@ The build 5 Android package and its independent build from a clean source export
 
 The live archive test on the refactored app loaded 1,265 games across 19 months, reloaded incrementally and recovered the entire history offline. During a later run with the sharing changes the browser reported a cross-origin failure. Two independent archive status checks timed out without receiving response headers. The local test suite uses a synthetic archive and does not depend on Chess.com availability.
 
+The endpoint subsequently returned HTTP 200. The final build 5 Chromium run passed. The first history row appeared in 1.57 seconds from an empty library, all 1,265 games loaded in 15.18 seconds, the incremental refresh requested just one month and offline replay retained all 19 months. Over a 3.5 second replay during analysis the 95th percentile frame interval was 16.8 ms, with no interval above 50 ms.
+
 These values are observations of the app's post-frame task. Performance varies with workload and device. The full review runs independently. See [timing categories](BUILD.md).
 
 ## Earlier 2.0 build 3
