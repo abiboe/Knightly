@@ -4,6 +4,22 @@ Tested on 16 December 2026. The same signing key and application ID were used fo
 
 ## 2.0 architecture and performance checks
 
+### Installed build 5
+
+Android reported version 2.0, code 5. The installed package matched the signed build and the clean rebuild. The launcher retained the original app data. The activity launched cold in 367 ms.
+
+| Realme test | Board after tap | Full navigation after tap |
+| --- | ---: | ---: |
+| First history game after launch, scores prepared | 57.4 ms | 57.4 ms |
+| Unparsed 36-move game, review stored on disk | 29.4 ms | 70.6 ms |
+| Unparsed 25-move game, no prior review | 40.2 ms | 47.0 ms |
+
+The 50-position foreground analysis completed in 3.92 seconds. No foreground service ran for that player-row tap. The app showed 1,265 games, 19 months and the option to resume practice. A 280 ms slide produced 16–18 sampled positions.
+
+On move 9…Qxe4, Best displayed 9…Qe6. Explain provided a selectable Stockfish continuation. After stepping into that line, Resume restored 9…Qxe4, its blunder badge, the +2.27 score and the red Re1 arrow. Back to review worked from the top of a variation. Share opened Android's system chooser and the test dismissed it without selecting a recipient.
+
+### Development results
+
 Build 4 separated the library, practice and review views, moved PGN imports and target generation into the chess worker, and added first-position and full-navigation measurements. A clean native and APK rebuild matched the installed digest `7fef4b2aa83d69435fb7a15f4f815145fc9ed1bb428cf107fc9b75671b5375b3`.
 
 On the Realme, a 36-move game outside the preload window showed its opening position at 26.4 ms and its full navigation at 65.7 ms. A top-row open with scores prepared took 40.8 ms. Three adjacent slides at 280 ms had 16–18 sampled positions. The Android activity took 323 ms to start cold. Opening a game is measured from a tap inside the library.
