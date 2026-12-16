@@ -1,4 +1,13 @@
+import {createBoardRenderer} from './board-renderer.js'
 import {Chess} from './chess.js'
+import {createRepository} from './repository.js'
+import {createStore} from './store.js'
+import {createSync} from './sync.js'
+import {createChessClient} from './chess-client.js'
+const chessClient=createChessClient()
+const repository=createRepository()
+const {cache,remember,recall}=repository
+const store=createStore()
 import {setupPractice} from './practice.js'
 import {setupReviews} from './reviews.js'
 import {setupLibrary,estimateAccuracy} from './library.js'
@@ -130,23 +139,6 @@ picker(motion,'Piece animation','glide',[[420,'Slow','420 ms · Follow each move
 picker($('speed'),'Analysis speed','rapid',[[75,'Quick','75 ms per position'],[450,'Deep','450 ms per position']],null)
 motion.onchange=()=>{applyMotion();remember('glide',motion.value)}
 applyMotion()
-let probes=0
-function measureSlide(piece){
- if(location.hash!=='#measure'||probes++>=3)return
- const start=performance.now(),samples=new Set()
- function sample(){
-  if(!piece.isConnected)return
-  const rect=piece.getBoundingClientRect()
-  samples.add(Math.round(rect.x)+','+Math.round(rect.y))
-  if(performance.now()-start<Number(motion.value)+60)requestAnimationFrame(sample)
-  else console.debug('KnightlyMotion '+motion.value+' '+samples.size)
- }
- requestAnimationFrame(sample)
-}
-function place(el,s){
- let x=s.charCodeAt(0)-97,y=8-Number(s[1])
- el.style.transform='translate3d('+(rev?7-x:x)*100+'%,'+(rev?7-y:y)*100+'%,0)'
-}
 let armed=false,inspection=''
 function draw(i,showHint=false){
  armed=false;inspection=''
@@ -163,86 +155,8 @@ function draw(i,showHint=false){
  tipKey=''
  update()
 }
-function paintBoard(game,m,delta,players,history){
- const old=[...board.querySelectorAll('.piece:not(.captured)')],fresh=[]
- board.querySelectorAll('small,span,i,.captured').forEach(e=>e.remove())
- old.forEach(e=>e.classList.remove('moving'))
- for(let s of m?[m.from,m.to]:[]){let el=document.createElement('span');board.prepend(el);place(el,s);if(s===m.to)el.className='landing'}
- for(let j=0;j<8;j++){
- let el=document.createElement('small'),x='abcdefgh'[rev?7-j:j]
- el.textContent=x;board.append(el);place(el,x+(rev?8:1))
- let r=document.createElement('small');r.style.alignItems='start';r.textContent=j+1;board.append(r);place(r,(rev?'h':'a')+(j+1))
- }
- const material={w:0,b:0},worth={p:1,n:3,b:3,r:5,q:9,k:0}
- for(let p of game.board().flat().filter(Boolean)){
- material[p.color]+=worth[p.type]
- let type=p.color+p.type
- let k=old.findIndex(e=>e.dataset.type===type&&e.dataset.s===p.square)
- if(k>=0)place(old.splice(k,1)[0],p.square)
- else fresh.push([type,p.square])
- }
- for(let [t,s] of fresh){
- let k=old.findIndex(e=>e.dataset.type===t),e
- // Preserve the moving node even when the pawn changes identity on promotion.
- if(k<0&&delta===1&&m?.promotion&&s===m.to)k=old.findIndex(e=>e.dataset.s===m.from)
- if(k<0&&delta===-1&&t[1]==='p'&&s[1]===(t[0]==='w'?'7':'2'))
-  k=old.findIndex(e=>e.dataset.type[0]===t[0]&&e.dataset.s[1]===(t[0]==='w'?'8':'1'))
- if(k>=0&&Math.abs(delta)<=1){
-  e=old.splice(k,1)[0]
-  if(e.dataset.type!==t)e.querySelector('use').setAttribute('href','standard.svg#'+t)
-  measureSlide(e)
- }else{
-  e=document.createElement('div');e.className='piece'
-  e.innerHTML='<svg viewBox="-2 -2 44 44"><use href="standard.svg#'+t+'"/></svg>'
-  board.append(e)
- }
- // Re-inserting a moving piece cancels its in-flight CSS transition in WebView.
- e.dataset.type=t;e.dataset.s=s;e.classList.add('moving');place(e,s)
- }
- old.forEach(e=>{
-  if(delta===1&&m?.captured&&e.dataset.type===(m.color==='w'?'b':'w')+m.captured){
-   e.classList.add('captured');setTimeout(()=>e.remove(),Number(motion.value)*.82)
-  }else e.remove()
- })
- for(let j=0;j<2;j++){
- let id=j?'bottomP':'topP',white=!!j!==rev
- say(id,players[white?0:1]);$(id).classList.toggle('white',white)
- const color=white?'w':'b',lead=material[color]-material[white?'b':'w']
- const captures=history.filter(move=>move.color===color&&move.captured).map(move=>move.captured).sort((a,b)=>worth[a]-worth[b])
- const taken=$(j?'bottomTaken':'topTaken')
- const symbols=white?'♟♞♝♜♛':'♙♘♗♖♕'
- taken.textContent=captures.map(p=>symbols['pnbrq'.indexOf(p)]).join('')
- if(lead>0){const plus=document.createElement('b');plus.textContent='+'+lead;taken.append(plus)}
- taken.title=captures.map(p=>pieces[p]).join(', ')
- }
-}
-function arrow(move,kind='suggestion'){
- function point(square){
-  const x=square.charCodeAt(0)-97,y=8-Number(square[1])
-  return rev?[7-x,7-y]:[x,y]
- }
- const [x,y]=point(move),[toX,toY]=point(move.slice(2))
- const el=document.createElement('i')
- el.className=kind
- Object.assign(el.style,{left:(x+.5)*12.5+'%',top:((y+.5)*12.5-1.1)+'%',
-  width:Math.hypot(toX-x,toY-y)*12.5+'%',transform:'rotate('+Math.atan2(toY-y,toX-x)+'rad)'})
- board.append(el)
-}
-function highlight(square,kind){
- const el=document.createElement('span')
- el.className=kind
- el.dataset.square=square
- place(el,square);board.append(el)
- return el
-}
 const marks={Inaccuracy:'?!',Mistake:'?',Blunder:'??'}
 const symbols={...marks,'Best move':'★','Good move':'✓','Book move':'▤'}
-function gradeBadge(played,grade){
- const badge=highlight(played.to,'mark '+grade)
- badge.title=grade
- const symbol=document.createElement('b')
- symbol.textContent=symbols[grade];badge.append(symbol)
-}
 function showError(played,reply){
  gradeBadge(played,label(idx))
  if(!reply)return
@@ -261,6 +175,7 @@ function showError(played,reply){
  say('danger','Red arrow · '+(reply.color==='w'?'White':'Black')+' can play '+reply.san)
 }
 const pieces={p:'pawn',b:'bishop',n:'knight',r:'rook',q:'queen',k:'king'}
+const {paintBoard,arrow,highlight,gradeBadge}=createBoardRenderer({$,say,board,motion,pieces,symbols,orientation:()=>rev})
 function explain(move){
  if(move.san.endsWith('#'))return 'Checkmate. The king has no escape.'
  if(move.isKingsideCastle()||move.isQueensideCastle())return 'Castling moves the king out of the center and brings the rook into play.'
@@ -444,6 +359,7 @@ function completed(){
 }
 let reviewTask=null
 function reviewChanged(task){
+ $('stopReviews').hidden=!reviews.backgroundCount()
  const finished=task.state==='done'
  if(finished)retain(recentScores,task.key,task.values)
  for(const record of task.records.values()){
@@ -458,6 +374,10 @@ function reviewChanged(task){
  }
  vals=task.values;done=vals.length
  update()
+ if(!finished&&task.ticket){
+  say('status','Stockfish 19 · '+(task.evaluated||0)+' / '+pos.length+' positions')
+  $('progress').style.width=(task.evaluated||0)*100/pos.length+'%'
+ }
  if(finished)completed()
 }
 function analyze(resuming=false){
@@ -477,6 +397,11 @@ function analyze(resuming=false){
 }
 function stop(){clearInterval(timer);timer=null;say('play','▶')}
 function go(i){stop();draw(Math.min(hist.length,Math.max(0,i)))}
+async function prepareGame(pgn){
+ if(recentGames.has(pgn)||!window.Worker.prototype.addEventListener)return parseGame(pgn)
+ const parsed=await chessClient.parse(pgn)
+ return retain(recentGames,pgn,parsed)
+}
 function parseGame(pgn){
  if(recentGames.has(pgn))return recentGames.get(pgn)
  let c=new Chess();c.loadPgn(pgn.trim());let h=c.history({verbose:true}),g=c.getHeaders()
@@ -520,27 +445,7 @@ for(let [id,f] of Object.entries({start:()=>0,end:()=>hist.length,next:()=>idx+1
 document.onkeydown=e=>{if(!document.querySelector('dialog[open]')&&document.body.classList.contains('review')&&!document.body.classList.contains('practice')&&['ArrowLeft','ArrowRight'].includes(e.key))go(idx+(e.key==='ArrowLeft'?-1:1))}
 if(location.hostname!=='appassets.androidplatform.net'&&'serviceWorker' in navigator)navigator.serviceWorker.register('./sw.js').catch(()=>{})
 let generation=0, games=[], limit=30, username=''
-const db=new Promise(resolve=>{
- try{
- const r=indexedDB.open('knightly-games',1)
- r.onupgradeneeded=()=>r.result.createObjectStore('months')
- r.onsuccess=()=>resolve(r.result)
- r.onerror=r.onblocked=()=>resolve(null)
- }catch{resolve(null)}
-})
-async function cache(key,data){
- const d=await db
- if(!d)return
- return new Promise(resolve=>{
- try{
- const t=d.transaction('months',data?'readwrite':'readonly').objectStore('months')
- const r=data?t.put(data,key):t.get(key)
- r.onsuccess=()=>resolve(r.result);r.onerror=()=>resolve()
- }catch{resolve()}
- })
-}
-function remember(key,val){try{localStorage.setItem(key,val)}catch{}}
-function recall(key){try{return localStorage.getItem(key)}catch{return null}}
+const coordinator=createSync(repository)
 function review(p,u,record){
  try{load(p,u,false,record)}catch{say('message','This game cannot be replayed. Choose another standard chess game.')}
 }
@@ -552,7 +457,7 @@ function warmLatest(id){
  window.requestIdleCallback(async()=>{
   if(id!==generation||document.hidden||document.body.classList.contains('review'))return
   try{
-   const parsed=parseGame(latest.pgn)
+   const parsed=await prepareGame(latest.pgn)
    const speed=Number($('speed').value)
    const key='analysis:19-full:'+speed+':'+parsed.key
    if(recentScores.has(key))return
@@ -565,6 +470,31 @@ function warmLatest(id){
  })
 }
 const notationInput=document.querySelector('textarea')
+$('exportData').onclick=()=>{
+ try{
+  const json=repository.backup()
+  if(window.KnightlyNative){window.KnightlyNative.exportBackup(json);return}
+  const link=document.createElement('a')
+  link.href=URL.createObjectURL(new Blob([json],{type:'application/json'}))
+  link.download='Knightly-backup.json';link.click()
+  setTimeout(()=>URL.revokeObjectURL(link.href),10000)
+ }catch{say('backupStatus','Could not prepare the backup.')}
+}
+$('importData').onclick=()=>$('backupFile').click()
+$('backupFile').onchange=async e=>{
+ const file=e.target.files[0]
+ if(!file)return
+ e.target.value=''
+ try{
+  if(file.size>4000000)throw Error('Too large')
+  const restore=repository.readBackup(await file.text())
+  $('confirmRestore').onclick=()=>{
+   try{restore();location.reload()}
+   catch{$('restore').close();say('backupStatus','Storage is full. Your previous settings were kept.')}
+  }
+  $('restore').showModal()
+ }catch{say('backupStatus','Select a valid Knightly 2.0 backup under 4 MB.')}
+}
 function importPgn(text){
  say('pgnError','')
  try{
@@ -593,24 +523,36 @@ $('open').onclick=()=>{
  document.body.classList.remove('review')
  if(scrolled)window.scrollTo(0,0)
 }
-const reviews=setupReviews({Chess,cache,recall,remember,lookup:key=>recentScores.get(key),changed:reviewChanged})
+const reviews=setupReviews({Chess,cache,recall,remember,lookup:key=>recentScores.get(key),changed:reviewChanged,validate:chessClient.validate})
+$('stopReviews').onclick=reviews.stop
 const library=setupLibrary({$,icon,say,recall,remember,progress:reviews.status,render:()=>{limit=30;render()}})
 function render(){
  const query=$('search').value.toLowerCase().trim()
  const list=library.list(games,query)
+ store.dispatch('library',{ids:Object.freeze(list.slice(0,limit).map(g=>g.id)),more:list.length>limit,empty:games.length&&!list.length})
+}
+store.subscribe('library',({ids,more,empty})=>{
+ const index=new Map(games.map(game=>[game.id,game]))
  $('games').replaceChildren()
- for(const g of list.slice(0,limit)){
+ for(const id of ids){
+ const g=index.get(id)
  const {row,button}=library.card(g)
- g.cell.onclick=()=>{
+ g.cell.onclick=async()=>{
   const task=reviews.status(g.id)
   if(library.score(g)||(task&&task.state!=='failed')){button.click();return}
   try{
-   const next=reviews.request(parseGame(g.pgn),g,Number($('speed').value))
+   const parsed=await prepareGame(g.pgn)
+   const next=reviews.request(parsed,g,Number($('speed').value),true)
    reviewChanged(next)
   }catch{say('message','This game cannot be reviewed. Check its notation.')}
  }
- button.onclick=()=>{
+ button.onclick=async()=>{
   const start=performance.now()
+  if(!recentGames.has(g.pgn)&&window.Worker.prototype.addEventListener){
+   const profile=username
+   try{await prepareGame(g.pgn)}catch{say('message','This game cannot be replayed.');return}
+   if(username!==profile||document.body.classList.contains('review')||$('library').hidden)return
+  }
   review(g.pgn,username,g)
   if(!document.body.classList.contains('review'))return
   const cached=done===pos.length,ready=performance.now()-start
@@ -621,9 +563,9 @@ function render(){
  }
  $('games').append(row)
  }
- $('more').hidden=list.length<=limit
- if(games.length&&!list.length)say('games','No matching games.')
-}
+ $('more').hidden=!more
+ if(empty)say('games','No matching games.')
+})
 $('search').oninput=()=>{limit=30;render()}
 $('more').onclick=()=>{limit+=30;render()}
 function add(g){
@@ -697,26 +639,14 @@ async function sync(u){
  if(!keeping&&savedProfiles().includes(u)){
   let latest
   try{latest=JSON.parse(recall('archives:'+u))?.[0]}catch{}
-  if(latest)cache(u+':'+latest).then(stored=>{
+  if(latest)coordinator.cursor(u).then(last=>cache(u+':'+(last||latest))).then(stored=>{
    if(replaced||id!==generation||!stored?.games?.length)return
    stored.games.slice().sort((a,b)=>b.end_time-a.end_time).slice(0,30).forEach(add)
    showProfile(u);render();warmLatest(id)
    say('message','Recent games · Checking for updates…')
   })
  }
- async function get(path,retry=true){
- const ctrl=new AbortController(),timer=setTimeout(()=>ctrl.abort(),18000)
- try{
- let r=await fetch('https://api.chess.com/pub/player/'+encodeURIComponent(u)+path,{signal:ctrl.signal,credentials:'omit'})
- if(!r.ok)throw Error(String(r.status));return await r.json()
- }catch(error){
-  const transient=ctrl.signal.aborted||error.name==='AbortError'||/^5\d\d$/.test(error.message)
-  if(!retry||!transient||id!==generation)throw error
-  await new Promise(resolve=>setTimeout(resolve,600))
-  if(id!==generation)throw error
-  return get(path,false)
- }finally{clearTimeout(timer)}
- }
+ const get=path=>coordinator.get(u,path,()=>id===generation)
  try{
  let months,offline=false,missed=0
  try{
@@ -745,7 +675,10 @@ async function sync(u){
  if(id!==generation)return
  if(!replaced){games=[];replaced=true}
  const previous=games.length
- if(data)data.games.slice().sort((a,b)=>b.end_time-a.end_time).forEach(add)
+ if(data){
+  if(i===0)coordinator.cursor(u,m)
+  data.games.slice().sort((a,b)=>b.end_time-a.end_time).forEach(add)
+ }
  else missed++
  if(previous<=limit||($('search').value&&i%5===0))render()
  if(previous===0&&games.length)warmLatest(id)
@@ -824,7 +757,7 @@ board.addEventListener('click',event=>{
   chooseMove(game.moves({square:from,verbose:true}).filter(m=>m.to===square),move=>launchVariation(false,move.lan))
  }
 })
-const playFrom=setupPractice({Chess,$,board,say,arrow,highlight,playSound,remember,recall,explain,pieces,gradeMove,gradeBadge,legalTargets,chooseMove,pauseReviews:reviews.pause,
+const playFrom=setupPractice({Chess,$,board,say,arrow,highlight,playSound,remember,recall,explain,pieces,gradeMove,gradeBadge,legalTargets,chooseMove,pauseReviews:reviews.pause,store,
  paint(game,last,delta,players,flipped,history){
   rev=flipped;reviewOwner=null
   paintBoard(game,last,delta,players,history)

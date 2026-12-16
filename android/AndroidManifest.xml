@@ -1,6 +1,11 @@
-<manifest xmlns:android="http://schemas.android.com/apk/res/android" package="app.knightly.av.review" android:versionCode="2" android:versionName="1.1">
+<manifest xmlns:android="http://schemas.android.com/apk/res/android" package="app.knightly.av.review" android:versionCode="3" android:versionName="2.0">
 <uses-sdk android:minSdkVersion="26" android:targetSdkVersion="35"/>
 <uses-permission android:name="android.permission.INTERNET"/>
-<application android:label="Knightly" android:icon="@drawable/icon" android:theme="@android:style/Theme.Holo.NoActionBar" android:allowBackup="false">
+<uses-permission android:name="android.permission.FOREGROUND_SERVICE"/>
+<uses-permission android:name="android.permission.FOREGROUND_SERVICE_SPECIAL_USE"/>
+<application android:label="Knightly" android:icon="@mipmap/knightly" android:roundIcon="@mipmap/knightly" android:theme="@android:style/Theme.Holo.NoActionBar" android:allowBackup="false" android:extractNativeLibs="true">
+<service android:name="app.knightly.av.review.ReviewForegroundService" android:exported="false" android:foregroundServiceType="specialUse" android:stopWithTask="true">
+ <property android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE" android:value="User-requested offline Stockfish analysis of completed chess games with progress and cancellation"/>
+</service>
 <activity android:name=".Main" android:exported="true" android:configChanges="orientation|screenSize|keyboardHidden"><intent-filter><action android:name="android.intent.action.MAIN"/><category android:name="android.intent.category.LAUNCHER"/></intent-filter></activity>
 </application></manifest>

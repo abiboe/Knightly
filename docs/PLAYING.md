@@ -1,5 +1,11 @@
 # Player guide
 
+## Moving your library settings
+
+Open **Knightly 2.0 · Backup and restore** below the library. Choose **Export backup** and save the JSON file somewhere private. On the new device, choose **Import backup**, select the file and confirm the restore. Matching preferences and saved lines are replaced. Unrelated entries remain in place.
+
+You can restore profile names, favorites, accuracy estimates, board preferences, practice and saved variations. Open each profile online to fetch its public history again. The backup omits downloaded games and detailed engine evaluations.
+
 ## Home and history
 
 **Play Stockfish** works offline. For a synced library, enter a public Chess.com username. **Switch** lets you select an existing profile or add another. Each profile has its own saved hearts. The local practice game is shared across profiles on this device.
@@ -10,8 +16,8 @@ Knightly checks the archive on launch, on **Refresh** and when returning to the 
 - **Search** matches an opponent, date in YYYY-MM-DD format, game type, opening or result. Change **Latest first** to **Oldest first**. Tap a heart to save a game, then **Saved** to filter. **See more** adds 30 rows.
 - **Boards** shows final positions, openings and endings when the archive supplies them. The white player is always listed first. Each score and accuracy belongs to the player on the same row. The colored Win, Draw or Loss label uses the selected profile's perspective.
 - Tap the blue **Review** button to start Stockfish and stay in history. The number shows progress. Tap **Review** on other games to queue them. The two accuracy scores replace the button automatically. Estimates carry **≈** and public accuracy takes priority. Unsupported variants cannot be opened.
-- Tap the **player names** or a running percentage to open the board. You can return to history while the review finishes. Opening a queued game gives it priority. If a review fails, tap **Retry**.
-- Practice and variations pause the queue so the engine can respond to your moves. Returning to history resumes the queue. If Android interrupts the app, reopen the same profile to resume saved work. A pasted PGN has no history row, so keep its review open until it finishes.
+- Tap the **player names** or a running percentage to open the board. Only the blue **Review** button requests background processing. Opening a player row starts an on-screen review that stops when you leave it. Tap **Stop reviews** in history or use the Android notification to stop the queue. If a review fails, tap **Retry**.
+- Android can continue explicitly requested reviews while minimized. The service exits after its queue finishes. If you force-stop the app or remove its task, reopen the same profile and tap Retry if necessary. In the browser, practice and variations pause the web queue. A pasted PGN has no history row, so keep its review open until it finishes.
 
 <img src="images/queue.png" width="320" alt="Game history with an active review, a queued game and a blue Review button">
 

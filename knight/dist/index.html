@@ -1,4 +1,4 @@
-<!doctype html><meta charset=utf-8><meta name=viewport content="width=device-width,initial-scale=1"><link rel="manifest" href="manifest.webmanifest"><meta name="theme-color" content="#000000"><title>Knightly • Game review</title>
+<!doctype html><meta charset=utf-8><meta http-equiv="Content-Security-Policy" content="frame-src 'none'; object-src 'none'; base-uri 'none'; script-src 'self' 'wasm-unsafe-eval'; worker-src 'self' blob:"><meta name=viewport content="width=device-width,initial-scale=1"><link rel="manifest" href="manifest.webmanifest"><meta name="theme-color" content="#000000"><title>Knightly • Game review</title>
 <style>
 *{box-sizing:border-box}body{margin:auto;background:#000000;color:#f2f4f4;font:15px system-ui;max-width:1100px;padding:0 23px;--m:#83edc3}header,.row,nav,section{display:flex;align-items:center;gap:12px}header{height:84px;border-bottom:1px solid #30363b;margin-bottom:20px;font-size:23px;letter-spacing:-1px}header i{background:var(--m);color:#000000;border-radius:12px;font:34px/42px serif;width:42px;text-align:center}button,input,select,textarea{background:#293138;color:inherit;border:0;padding:11px 15px;border-radius:10px;font:600 14px system-ui;cursor:pointer}button:hover{filter:brightness(1.23)}.push{margin-left:auto}.primary,.active{background:var(--m);color:#12231e}main{display:grid;grid-template-columns:1.48fr 1fr;gap:32px}.player{height:46px;display:flex;align-items:center;gap:10px;font-weight:600}.player:before{content:'';width:17px;height:17px;border-radius:5px;background:#101214;border:1px solid #626b70}.white:before{background:white}.frame{display:flex;gap:10px}#bar{background:#343c43;width:12px;border-radius:8px;overflow:hidden;display:flex;align-items:end}#fill{width:100%;background:#faf9ee;transition:height .45s}#board{position:relative;flex:1;aspect-ratio:1;border-radius:9px;overflow:hidden;background:conic-gradient(#66968a 25%,#e2eee2 0 50%,#66968a 0 75%,#e2eee2 0) 0 0/25% 25%}#board>*{position:absolute;width:12.5%;height:12.5%;transition:transform .3s cubic-bezier(.2,.7,.25,1)}#board svg{filter:drop-shadow(0 3px 1px #0003)}#board span{background:#ffdb5799}#board small{font:bold 11px system-ui;padding:2px;color:#193d38aa;display:flex;justify-content:space-between;align-items:end}aside{background:#191f25;border:1px solid #2c333a;border-radius:20px;padding:22px;display:flex;flex-direction:column;gap:17px;margin-top:6px}h1,h2,p{margin:0}h1{font-size:25px;letter-spacing:-.9px}small,footer,p{color:#a6b2bd;font-size:13px}section{background:#202d2c;border-radius:13px;padding:16px;display:block;line-height:1.8}h2{font-size:21px;color:var(--m)}#track{background:#354346;margin-top:10px;height:4px}#progress{height:100%;background:var(--m);transition:width .2s}#moves{overflow:auto;flex:1;height:0;scrollbar-width:thin;scrollbar-color:#38434a transparent}#moves div{display:grid;grid-template-columns:34px 1fr 1fr;align-items:center;padding:3px;color:#94a0ac}#moves div:nth-child(odd){background:#ffffff05}#moves button{text-align:left;background:transparent;color:white;padding:8px}#moves .active{background:var(--m);color:#132820}nav{justify-content:space-between}nav button{flex:1;font-size:19px;padding:9px}footer{text-align:center;padding:20px;font-size:12px}a{color:inherit}dialog{background:#191f25;color:white;border:1px solid #38434a;border-radius:18px;width:min(440px,95%)}dialog::backdrop{background:#000a}input,textarea{width:100%;cursor:text}dialog>*{margin-bottom:14px}#results{max-height:32vh;overflow:auto}#results button{width:100%;margin:3px auto}select{padding:8px} @media(max-width:780px){main{display:block}body{max-width:610px;padding:0 12px}header{height:64px;margin:0}aside{padding:14px;gap:10px}#moves{flex:auto;height:160px}nav{order:-1}.player{height:34px}#board small{font-size:8px}}@media(prefers-reduced-motion:reduce){*{transition:none!important}}
 </style>
@@ -42,10 +42,15 @@
 <button id=switch aria-label="Switch or add profile"><i data-icon="switch"></i>Switch</button></div>
 <div id=bio></div></div><div id=stats></div><small id=trendLabel>Last 30 rated games per format · Tap to filter</small>
 <div class="row recent"><h2>Game history <small id=total></small></h2><button class=push id=refresh aria-label="Refresh games"><i data-icon="refresh"></i>Refresh</button></div>
+<button id=stopReviews hidden>Stop reviews</button>
 <div class="row filters"><button id=favorites aria-pressed=false><i data-icon=heart></i> Saved</button><button id=order>Latest first ↓</button><button id=layout class=push aria-pressed=false>Boards</button></div>
 <label class=field><i data-icon="search"></i><input id=search placeholder="Opponent, format or date" aria-label="Search games"></label></div>
 <p id=message role=status></p><div id=columns hidden><span>Players</span><span>Result</span><span>Accuracy</span></div><div id=games></div><button hidden id=more>See more</button>
-<details><summary>Offline PGN review</summary><textarea rows=4 aria-label="Game notation" autocapitalize=none autocorrect=off spellcheck=false autocomplete=off placeholder="Paste game notation"></textarea><p id=pgnError role=alert></p><button class=primary id=paste>Review PGN</button><input type=file accept=".pgn,.txt"></details></div>
+<details><summary>Offline PGN review</summary><textarea rows=4 aria-label="Game notation" autocapitalize=none autocorrect=off spellcheck=false autocomplete=off placeholder="Paste game notation"></textarea><p id=pgnError role=alert></p><button class=primary id=paste>Review PGN</button><input type=file accept=".pgn,.txt"></details>
+<details id=dataTools><summary>Knightly 2.0 · Backup and restore</summary>
+<p>Save profiles, settings, favorites, accuracy and practice lines in a JSON file. Games sync again when you connect.</p>
+<button id=exportData>Export backup</button><button id=importData>Import backup</button>
+<input id=backupFile hidden type=file accept=".json,application/json"><p id=backupStatus role=status></p></details></div>
 <style>
 [hidden],body:not(.review) main,body:not(.review) #open,body.review #home{display:none!important}
 #home{max-width:660px;margin:auto;padding:18px 0}#welcome{max-width:440px;margin:5vh auto;text-align:center;padding:28px 20px;border-radius:24px;background:linear-gradient(150deg,#213935,#191f25 55%);border:1px solid #304641}
@@ -120,6 +125,9 @@ header i{height:38px;width:38px}header .icon{width:28px;height:28px}
 <dialog id=options aria-labelledby=optionsTitle>
 <div class=sheetTitle><i id=optionsIcon></i><h2 id=optionsTitle></h2><button class=dismiss aria-label=Close data-icon=close></button></div>
 <div id=choices></div></dialog>
+<dialog id=restore aria-labelledby=restoreTitle><div class=sheetTitle><h2 id=restoreTitle>Restore backup?</h2><button class=dismiss aria-label=Close data-icon=close></button></div>
+<p>Matching profiles, settings, favorites and saved games will be replaced. Your Chess.com account stays unchanged.</p>
+<button id=confirmRestore class=primary>Restore and reopen</button></dialog>
 <dialog id=setup aria-labelledby=setupTitle>
 <div class=sheetTitle><i data-icon=knight></i><h2 id=setupTitle>Play Stockfish</h2><button class=dismiss aria-label=Close data-icon=close></button></div><p>Practice offline with optional hints.</p>
 <fieldset id=side><legend>Play as</legend><div>
@@ -193,4 +201,4 @@ header i{height:38px;width:38px}header .icon{width:28px;height:28px}
 @media(max-width:370px){.controls button{font-size:13px}#practicePanel .row{gap:5px}}
 </style>
 <link rel=stylesheet href=library.css>
-<script type=module src=app.js?v=32></script>
+<script type=module src=app.js?v=40></script>

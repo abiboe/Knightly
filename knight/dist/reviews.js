@@ -1,8 +1,10 @@
-// A single full Stockfish worker serves the visible board and the history queue.
+import {createEngine,nativeReviews} from './engine.js'
+// The native foreground queue is reserved for explicit Review actions.
 // Save only game IDs and analysis speed in localStorage. The PGNs already live
 // in cached archives. Partial evaluations resume when their game is loaded.
-export function setupReviews({Chess,cache,recall,remember,lookup,changed}){
+export function setupReviews({Chess,cache,recall,remember,lookup,changed,validate}){
  const jobs=new Map(),byId=new Map()
+ const native=nativeReviews({validate,remember,recall,changed,finish})
  const storage='pending-reviews-19'
  let pending=new Map(),active=null,focused=null,paused=false
  try{pending=new Map(JSON.parse(recall(storage)))}catch{}
@@ -47,7 +49,7 @@ export function setupReviews({Chess,cache,recall,remember,lookup,changed}){
  }
  function pump(idle){
   if(active||paused){idle?.terminate();return}
-  const task=focused?.state==='queued'?focused:[...jobs.values()].find(j=>j.state==='queued')
+  const task=focused?.state==='queued'&&!focused.ticket?focused:[...jobs.values()].find(j=>!j.ticket&&j.state==='queued')
   if(!task){idle?.terminate();return}
   active=task;task.state='running'
   trace('running')
@@ -65,8 +67,7 @@ export function setupReviews({Chess,cache,recall,remember,lookup,changed}){
     position=new Chess(positions[values.length])
     if(!position.isGameOver()){
      value=null
-     engine.postMessage('position fen '+positions[values.length])
-     engine.postMessage('go movetime '+speed)
+     engine.analyze('fen '+positions[values.length],'movetime '+speed)
      watchdog()
      return
     }
@@ -76,7 +77,7 @@ export function setupReviews({Chess,cache,recall,remember,lookup,changed}){
    finish(task,'done')
   }
   try{
-   engine=task.worker=idle||new Worker('stockfish-19-single.js')
+   engine=task.worker=idle||createEngine()
    engine.onerror=fail
    engine.onmessage=({data})=>{
     if(!valid())return
@@ -110,16 +111,17 @@ export function setupReviews({Chess,cache,recall,remember,lookup,changed}){
   if(jobs.get(task.key)!==task)return
   if(Array.isArray(saved)&&saved.length<=task.positions.length)task.values=saved
   if(task.values.length===task.positions.length){finish(task,'done');return}
+  if(native.available&&task.background){native.attach(task,task.restored);return}
   task.state='queued'
   if(focused===task&&active)suspend()
   changed(task);pump()
  }
- function request({key,h,positions},record,speed){
+ function request({key,h,positions},record,speed,background=false,restored=null){
   key='analysis:19-full:'+speed+':'+key
   let task=jobs.get(key)
   if(!task){
    const hot=lookup(key)
-   task={key,h,positions,speed,records:new Map(),values:hot||[],state:hot?'done':'loading'}
+   task={key,h,positions,speed,records:new Map(),background,restored,values:hot||[],state:hot?'done':'loading'}
    if(!hot){jobs.set(key,task);read(task)}
   }
   if(record){
@@ -128,7 +130,8 @@ export function setupReviews({Chess,cache,recall,remember,lookup,changed}){
     if(pending.delete(record.id))persist()
     byId.delete(record.id)
    }else{
-    pending.set(record.id,speed);byId.set(record.id,task);persist()
+    if(task.background){pending.set(record.id,speed);persist()}
+    byId.set(record.id,task)
    }
   }
   return task
@@ -136,9 +139,10 @@ export function setupReviews({Chess,cache,recall,remember,lookup,changed}){
  function focus(task){
   const prior=focused
   focused=task
-  // A private pasted PGN has no history row to update after the user leaves.
-  if(prior&&prior!==task&&!prior.records.size&&jobs.get(prior.key)===prior&&!paused){
-   release(prior);jobs.delete(prior.key)
+  if(prior&&prior!==task&&!prior.background&&jobs.get(prior.key)===prior&&!paused){
+   release(prior);jobs.delete(prior.key);checkpoint(prior)
+   for(const id of prior.records.keys())if(byId.get(id)===prior)byId.delete(id)
+   changed(prior)
   }
   if(task?.state==='queued'&&active)suspend()
   pump()
@@ -152,10 +156,12 @@ export function setupReviews({Chess,cache,recall,remember,lookup,changed}){
   const speed=pending.get(game.id)
   if(!speed||byId.has(game.id)||!game.supported)return
   try{
-   const task=request(parse(game.pgn),game,speed)
+   const ticket=native.existing(game.id)
+   if(native.available&&!ticket){pending.delete(game.id);persist();return}
+   const task=request(parse(game.pgn),game,speed,true,ticket)
    if(task.state==='done')changed(task)
   }catch{pending.delete(game.id);persist()}
  }
  document.addEventListener('visibilitychange',()=>{if(document.hidden&&active)checkpoint(active)})
- return {request,focus,pause,restore,status:id=>byId.get(id)}
+ return {request,focus,pause,restore,status:id=>byId.get(id),stop:native.stop,backgroundCount:native.size}
 }

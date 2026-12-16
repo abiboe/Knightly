@@ -4,6 +4,7 @@
 
 | Component | Source and use | License or terms |
 | --- | --- | --- |
+| Stockfish 19 for Android | [Stockfish source at sf_19](https://github.com/official-stockfish/Stockfish/tree/sf_19) and [NNUE network](https://github.com/official-stockfish/networks/blob/master/nn-1a298aa575a0.nnue). Two ARM64 builds compiled from upstream source with [Knightly JNI adapter](android/native/knightly.cpp) | [GPLv3](knight/dist/gpl.txt), Stockfish developers |
 | Stockfish 19 / Stockfish.js 19.0.2 | [Stockfish.js source](https://github.com/nmrugg/stockfish.js/tree/v19.0.2), [npm package](https://www.npmjs.com/package/stockfish/v/19.0.2), [Stockfish](https://github.com/official-stockfish/Stockfish). Full single-threaded worker and WebAssembly copied unmodified at build time | [GPLv3](knight/dist/gpl.txt). Stockfish developers and Stockfish.js contributors. Stockfish.js header credits Chess.com, LLC |
 | chess.js | [Upstream](https://github.com/jhlywa/chess.js). Chess rules, notation, move legality and PGN parsing. Runtime file in `knight/dist/chess.js` | [BSD 2-Clause notice](knight/dist/chess.txt), Jeff Hlywa |
 | Standard chess pieces | [Wikimedia Commons](https://commons.wikimedia.org/wiki/Category:SVG_chess_pieces/Standard), Cburnett and Rfc1394. Modified by shaack for [cm-chessboard](https://github.com/shaack/cm-chessboard). Source and notices in [standard.svg](knight/dist/standard.svg) | [CC BY-SA 3.0](https://creativecommons.org/licenses/by-sa/3.0/) for the piece artwork |
@@ -11,7 +12,16 @@
 
 The Android app displays engine, library and artwork credits in its footer. The documentation images use the same piece artwork. Development dependencies and integrity hashes are listed in [package-lock.json](package-lock.json).
 
-## Full engine files
+## Android engine inputs
+
+[prepare-native.ps1](android/prepare-native.ps1) verifies the downloads and calls [build-native.ps1](android/build-native.ps1). The libraries use the same network. The Android build does not include the browser engine.
+
+| File | SHA-256 |
+| --- | --- |
+| Stockfish source archive for `sf_19` | `024a509d7af387218bd59c559473a71a1d6b411885010543891495119a671119` |
+| `nn-1a298aa575a0.nnue` | `1a298aa575a085434d29027978dc36867fe9c5bcea9376654b7a8eba1e52dfc2` |
+
+## Browser engine files
 
 The npm package contains multiple engine builds. Only these two files are selected by [prepare-engine.cjs](prepare-engine.cjs).
 

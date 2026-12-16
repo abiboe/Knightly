@@ -486,6 +486,8 @@ async function testQueue(page){
   await page.click('#open')
   await page.locator('.gameOpen').last().click()
   await page.click('#open')
+  assert.equal(await page.locator('.scores .reviewTag').count(),1)
+  await cells.last().click()
   await page.waitForFunction(()=>document.querySelectorAll('.scores .percent').length===6)
   await page.click('#switch')
   await page.unroute(pattern)

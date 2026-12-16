@@ -1,4 +1,5 @@
-// Practice owns a local board and worker. It never sends moves to an online service.
+import {createEngine} from './engine.js'
+// Practice owns a local board and engine. It never sends moves to an online service.
 export function setupPractice(ui){
  const {Chess,$,board,say,arrow,highlight,playSound,remember,recall,paint,explain,pieces}=ui
  const storageKey='knightly-practice-v1'
@@ -45,8 +46,7 @@ export function setupPractice(ui){
   job.score=null
   engine.postMessage('setoption name MultiPV value 1')
   engine.postMessage('setoption name UCI_LimitStrength value false')
-  engine.postMessage('position fen '+fen)
-  engine.postMessage('go depth 7 movetime 160')
+  engine.analyze('fen '+fen,'depth 7 movetime 160')
  }
  function gradeResponse(data){
   const played=job.grading
@@ -111,7 +111,7 @@ export function setupPractice(ui){
   timeout=setTimeout(engineFailure,30000)
   if(ready){sendSearch();return}
   try{
-   const w=engine=new Worker('stockfish-19-single.js')
+   const w=engine=createEngine()
    w.onerror=()=>{if(engine===w)engineFailure()}
    w.onmessage=({data})=>{
     if(engine!==w||!job||!active())return
@@ -197,16 +197,23 @@ export function setupPractice(ui){
   }else if(ours&&lastMove()){
    detail='Stockfish played '+lastMove().san+'. '+(game.inCheck()?'Get your king out of check.':'Select a piece to see legal moves.')
   }
-  say('turn',title);say('advice',detail)
-  $('ask').disabled=over||!ours||!!job?.play||failed
-  $('ask').setAttribute('aria-pressed',String(!!hint))
-  say('ask',hint?'Play '+hint.san:job?.play?'Playing…':job?.hint&&!job.background?'Tap to play':'Best move')
-  $('hideHint').hidden=!hint&&!(job?.hint&&!job.background)
-  $('retryEngine').hidden=!failed
-  $('undo').disabled=moves.length<=(branch?0:side==='b'?1:0)
-  $('gameReview').disabled=!moves.length
-  $('forward').disabled=!future.length
+  ui.store.dispatch('practice',{title,detail,failed,hint:!!hint,
+   disabled:over||!ours||!!job?.play||failed,
+   action:hint?'Play '+hint.san:job?.play?'Playing…':job?.hint&&!job.background?'Tap to play':'Best move',
+   hideHint:!hint&&!(job?.hint&&!job.background),undo:moves.length>(branch?0:side==='b'?1:0),
+   review:!!moves.length,forward:!!future.length})
  }
+ ui.store.subscribe('practice',state=>{
+  say('turn',state.title);say('advice',state.detail)
+  $('ask').disabled=state.disabled
+  $('ask').setAttribute('aria-pressed',String(state.hint))
+  say('ask',state.action)
+  $('hideHint').hidden=state.hideHint
+  $('retryEngine').hidden=!state.failed
+  $('undo').disabled=!state.undo
+  $('gameReview').disabled=!state.review
+  $('forward').disabled=!state.forward
+ })
  function markers(){
   board.querySelectorAll('.selected,.destination,.suggestion,.checkline').forEach(el=>el.remove())
   if(game.inCheck()){

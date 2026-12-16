@@ -197,3 +197,6 @@ body{position:relative}
 body.warm:not(.review) main{display:grid!important;position:absolute;top:0;left:23px;right:23px;visibility:hidden;pointer-events:none;max-height:100vh;overflow:clip;contain:layout paint}
 @media(max-width:780px){body.warm:not(.review) main{display:block!important;left:12px;right:12px}}
 button{touch-action:manipulation}
+#stopReviews{position:fixed;bottom:15px;right:16px;z-index:10;background:#542b2e;color:#ffd3cd;box-shadow:0 4px 18px #0008}
+#dataTools{margin:20px auto;color:#bac7ca}
+#dataTools button{margin:5px 4px 0 0;color:#b3dbff;background:#193047}

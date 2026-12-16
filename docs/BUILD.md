@@ -40,13 +40,13 @@ The browser test serves only the app assets on a temporary loopback port and clo
 | `node check.cjs` after engine preparation | Synthetic archive recovery, scores, grade cutoffs, profiles and cached data behave as expected |
 | `npm test` | Full engine identifies itself in a real worker. Practice, hint, move grading, branching, undo, capture, replay, promotion, mate and animation checks pass |
 | Live archive run | All expected months are present, offline replay works, scores replace Review, and repeated cached opens stay below the diagnostic threshold |
-| Android smoke test | The installed WebView can load the full worker, accept touch input, store game data and return from a variation |
+| Android smoke test | The installed WebView can use native Stockfish, accept touch input, store game data and return from a variation |
 
 The desktop suite cannot prove device memory use, Android frame delivery, speaker output or USB installation.
 
 ## 3. Build on Windows
 
-Use PowerShell, JDK 21 on PATH, Android SDK Platform-Tools, Build-Tools 37.0.0 and the platform directory `platforms/android-37.0` with android.jar. The manifest targets API 35 and requires API 26 or later. The phone also needs a current Android System WebView with WebAssembly support. Use `-Platform` and `-BuildTools` for other installed SDK directory names.
+Use PowerShell 7, JDK 21 on PATH, Android SDK Platform-Tools, Build-Tools 37.0.0 and the platform directory `platforms/android-37.0` with android.jar. The manifest targets API 35 and requires API 26 or later. Use an ARM64 phone with a current Android System WebView. The browser test suite uses WebAssembly. Android uses JNI. Use `-Platform` and `-BuildTools` for other installed SDK directory names.
 
 The build uses an existing Android debug keystore. If Android Studio has not created one yet, generate one **only if absent**. The well-known Android debug password below is for local testing only.
 
@@ -58,11 +58,12 @@ if (!(Test-Path $keystore)) {
     keytool -genkeypair -keystore $keystore -storepass android -keypass android -alias androiddebugkey -keyalg RSA -keysize 2048 -validity 10000 -dname "CN=Android Debug,O=Android,C=US"
 }
 npm run engine
+.\android\prepare-native.ps1
 .\android\build-debug.ps1 -Sdk $env:ANDROID_HOME
-Get-FileHash .\android\Knightly-Test.apk -Algorithm SHA256
+Get-FileHash .\android\Knightly-2.0.apk -Algorithm SHA256
 ```
 
-This script compiles Main.java, converts classes to DEX, packages the web assets, aligns and signs the APK, verifies signing and prints a hash. Intermediate files are created under `android/build/`. The APK is `android/Knightly-Test.apk`. Debug package **app.knightly.av.review.debug** installs beside the original **app.knightly.av.review**. The original release key is not in this repository.
+Native preparation verifies the Stockfish 19 source archive, the matching NNUE network and Windows NDK r27d under evidence/v2. Allow about 4 GB of build space. To supply an existing NDK use -Ndk with prepare-native.ps1. The native compiler produces NEON and DotProd libraries. The APK build compiles Java, converts classes to DEX, packages the local UI, both libraries and the network, and verifies the signed APK. Intermediate files are created under `android/build/`. The APK is `android/Knightly-2.0.apk`. The launcher name is **Knightly**. Its package **app.knightly.av.review.debug** updates Knightly Test 1.1 in place with the same signing key. The earlier release package **app.knightly.av.review** is a separate installation. The original release key is not in this repository.
 
 ## 4. Test on your Android phone
 
@@ -71,7 +72,7 @@ Unlock the phone, connect it by USB and accept the debugging prompt for the inte
 ```powershell
 $adb = "$env:ANDROID_HOME\platform-tools\adb.exe"
 & $adb devices -l
-& $adb -d install -r .\android\Knightly-Test.apk
+& $adb -d install -r .\android\Knightly-2.0.apk
 & $adb -d shell 'sha256sum $(pm path app.knightly.av.review.debug | cut -d: -f2)'
 & $adb -d shell am start -W -n app.knightly.av.review.debug/app.knightly.av.review.Main --ez measure true
 ```
@@ -81,14 +82,15 @@ Compare the installed SHA-256 with the build hash. Check the example in the [REA
 ```powershell
 & $adb -d shell dumpsys meminfo app.knightly.av.review.debug
 & $adb -d logcat -d -s KnightlyTiming:D
+& $adb -d logcat -d -s KnightlyEngine:I KnightlyReview:I
 ```
 
 The memory command reports the app process. A separate WebView renderer can hold substantial additional memory. A KnightlyTiming line gives the in-memory score hit flag, then milliseconds for the click handler, the next frame callback and a task from that callback. It estimates responsiveness. It cannot measure physical screen latency. KnightlyMotion prints the chosen duration and distinct sampled positions for up to three slides when measurement is enabled.
 
 ## Troubleshooting
 
-- **Missing engine or unexpected checksum** — run a clean npm install from the lockfile and prepare the engine. Verify the APK contains both stockfish-19-single files.
-- **Worker unavailable** — ensure Android System WebView is current, check available memory and reopen the game. Test the same PGN in Chromium to isolate Android behavior.
+- **Missing engine or unexpected checksum** — run a clean npm install from the lockfile and prepare the engine. For Android run prepare-native.ps1 and check the two libknightly libraries and nn-1a298aa575a0.nnue. The stockfish-19-single files are for web builds only.
+- **Engine unavailable** — ensure the phone supports ARM64, check available storage for the network and inspect KnightlyEngine logs. Test the same PGN in Chromium to isolate Android behavior.
 - **Signature mismatch** — sign the update with the same debug keystore used for the installed test app. Uninstalling or clearing storage loses local data.
-- **Sync interrupted** — check the public username, network access and any partial-history message. A timeout or server error receives one retry. After rate limiting, wait before refreshing. A cached month may be older than the public archive.
+- **Sync interrupted** — check the public username, network access and any partial-history message. Timeouts and server errors can receive up to two retries with exponential backoff. After rate limiting, wait before refreshing. A cached month may be older than the public archive.
 - **Motion missing** — check the in-app animation speed and the device's reduced-motion setting. A jump across several moves intentionally loads the position directly.

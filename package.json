@@ -1,7 +1,7 @@
 {
   "private": true,
   "scripts": {
-    "test": "node check.cjs && node test-review.cjs",
+    "test": "node check.cjs && node test-v2.cjs && node test-review.cjs",
     "engine": "node prepare-engine.cjs",
     "pretest": "npm run engine"
   },

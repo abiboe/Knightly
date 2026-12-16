@@ -1,8 +1,8 @@
-# Knightly
+# Knightly 2.0
 
 **Review a finished chess game, try a better move, and play out the alternative against Stockfish 19.**
 
-Developed by [@abiboe](https://github.com/abiboe) · Android 8+ with a modern WebView · GPLv3
+Developed by [@abiboe](https://github.com/abiboe) · ARM64 Android 8+ with a modern WebView · GPLv3
 
 <p>
   <img src="docs/images/history.png" alt="Sample profile with rating trends, scores and review actions" width="30%" valign="top">
@@ -14,7 +14,7 @@ The screenshots use a fictional profile and local practice positions.
 
 ## Try it in a minute
 
-1. Install a [local Android build](docs/BUILD.md) and open **Knightly Test**. For an offline example, expand **Offline PGN review** and paste the game below.
+1. Install a [local Android build](docs/BUILD.md) and open **Knightly**. For an offline example, expand **Offline PGN review** and paste the game below.
 2. Step to **g4**. The red arrow shows Black's mating reply. Tap **Try … instead** to see a better move for White before g4.
 3. Tap **Best move** and tap the same button again when it says **Play**. The variation starts with the recommended move. Make moves for both sides, or choose **Vs Stockfish** for automatic replies.
 4. Choose **Back to review** to return to the recorded game. **Resume variation** reopens the saved line at its starting position in review.
@@ -33,7 +33,7 @@ The screenshots use a fictional profile and local practice positions.
 - **Review** — Tap the blue button to analyze in the background. Queue several games and watch the progress turn into accuracy for both sides. Tap a player's name to open the board and compare moves.
 - **Practice** — Choose a side and strength before starting. Request a hint, undo your last turn or review the practice game.
 - **Variations** — Try any legal move from review. Inspect the evaluation, follow Stockfish's suggested continuation and step through your own line.
-- **On-device engine** — Full Stockfish 19 in a single-threaded WebAssembly worker. No cloud engine or Chess.com password is required. The app has no connection to live play.
+- **On-device engine** — Full Stockfish 19 with two native search threads on Android. The browser uses a WebAssembly worker. No cloud engine or Chess.com password is required. The app has no connection to live play.
 
 ## Build from source
 
@@ -45,7 +45,7 @@ npm run engine
 npm test
 ```
 
-The engine preparation command verifies the pinned worker and WebAssembly file, then copies them into the web assets. The larger Stockfish dependency downloads at development time. It is included in the APK for offline use. See [Build and test](docs/BUILD.md) for browser setup, Android SDK versions, signing, installation and troubleshooting.
+The engine preparation command verifies the pinned worker and WebAssembly file, then copies them into the web assets. The larger Stockfish dependency downloads at development time. For the Android version, use PowerShell 7 to run android/prepare-native.ps1 and android/build-debug.ps1. The APK ships the native ARM64 libraries and neural network. See [Build and test](docs/BUILD.md) for browser setup, Android SDK versions, signing, installation and troubleshooting.
 
 ## Documentation
 
@@ -53,6 +53,7 @@ The engine preparation command verifies the pinned worker and WebAssembly file, 
 | --- | --- |
 | [Player guide](docs/PLAYING.md) | Profiles, history, ratings, controls, evaluations and variations |
 | [Build and test](docs/BUILD.md) | Windows Android build, browser tests, USB installation and verification |
+| [2.0 verification](docs/VERIFICATION.md) | Realme update, measured timings, native build checks and browser test results |
 | [Architecture](docs/ARCHITECTURE.md) | File map, analysis model, accuracy calculation and caching |
 | [Privacy](docs/PRIVACY.md) | Network access, offline operation, local data and deletion |
 | [Contributing](CONTRIBUTING.md) | Reproducing problems, making changes and checking a pull request |

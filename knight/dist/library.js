@@ -39,7 +39,7 @@ export function setupLibrary({$,icon,say,recall,remember,render,progress}){
   cell.dataset.state=task?.state||''
   cell.replaceChildren()
   if(task&&!scores){
-   const percent=task.values?Math.floor(task.values.length*100/task.positions.length):0
+   const percent=task.values?Math.floor((task.evaluated??task.values.length)*100/task.positions.length):0
    const label=task.state==='failed'?'Retry':task.state==='queued'?'Queued':percent+'%'
    const tag=el('span','reviewTag',label)
    tag.style.setProperty('--done',percent+'%')

@@ -1,10 +1,46 @@
 # Architecture
 
-Knightly runs a local HTML application in an Android WebView. There is no Knightly backend.
+## Knightly 2.0 at a glance
+
+Knightly runs on the phone. A Java activity hosts the bundled HTML, CSS and JavaScript in an Android WebView. Chess.com supplies public profiles, ratings and completed games. Knightly needs no backend or Chess.com password. Imported games, cached reviews and practice work offline.
+
+```mermaid
+flowchart TD
+  Android["Android activity · Main.java"] --> UI["WebView · board, library and practice"]
+  API["Chess.com public API"] --> Sync["Sync coordinator · conditional requests"]
+  Sync --> Core["App controller and screen store"]
+  Core <--> UI
+  PGN["Local PGN file or pasted moves"] --> UI
+  Core <--> Rules["chess.js · parsing and validation worker"]
+  Core <--> Queue["reviews.js · review queue"]
+  Core <--> Practice["practice.js · play and variations"]
+  Queue <--> Engine["Engine adapter"]
+  Practice <--> Engine
+  Engine --> Web["Browser · WASM"]
+  Engine --> JNI["Android · Java and JNI"]
+  JNI --> Native["Stockfish 19 · two ARM64 threads"]
+  Engine -->|Review button| Service["ReviewForegroundService"]
+  Service --> Native
+  Core <--> Repo["Repository · IndexedDB v2 and localStorage"]
+```
+
+**Review** queues a game while the player keeps browsing. Stockfish evaluates one position at a time off the UI thread. The history row shows progress, then both players’ accuracy. The app uses published accuracy when available and marks local estimates with **≈**.
+
+**Practice and variations** share one native engine through a serial executor on Android. Each background position yields the executor before the next search. A player can continue for either side and return to the recorded game. Each reviewed game has one saved variation, independent of the regular practice save.
+
+**Speed and recovery** depend on local state. Knightly displays cached history while syncing, keeps the last completed board ready to reopen and reuses Stockfish. Only pressing Review submits a native background job. Profile sync can collect completed results but cannot start the service.
+
+## Component map
 
 | Path | Responsibility |
 | --- | --- |
 | `android/Main.java` | Activity, bundled asset origin, PGN file picker, back navigation and numeric diagnostics |
+| `android/NativeEngine.java`, `android/native/knightly.cpp` | Typed WebView bridge, AssetManager network validation, JNI and engine callbacks |
+| `android/ReviewForegroundService.java` | Explicitly requested jobs, progress notification, cancellation and private result files |
+| `knight/dist/engine.js` | Android adapter, browser worker transport and injectable test transport |
+| `knight/dist/store.js`, `board-renderer.js` | Frozen screen snapshots, subscriptions, SVG piece reuse, transform transitions and Web Animations |
+| `knight/dist/chess-client.js`, `chess-worker.js` | Parse history PGNs and check native recommendations with chess.js off the UI thread |
+| `knight/dist/repository.js`, `sync.js` | Schema migration, backup, conditional requests, retry policy and per-profile month cursor |
 | `android/build-debug.ps1` | Separate application ID, compilation, packaging, signing and verification |
 | `knight/dist/index.html`, `library.css` | Screens, board layers, responsive styles and controls |
 | `knight/dist/app.js` | Archive sync, review state, score cache, coaching, board rendering and audio |
@@ -19,9 +55,9 @@ Knightly runs a local HTML application in an Android WebView. There is no Knight
 1. Sync shows up to 30 games from the last cached month while requesting the public archive index. An in-place refresh leaves current games visible. Only one monthly network request runs at a time. Newest and current months refresh first. Other months use a seven-day cache. A generation counter prevents stale UI updates after a profile switch.
 2. The library creates 30 rows at a time. Board mode renders the final FEN directly using the existing SVG sprite. Rating change uses up to 30 recent rated standard games. Player names and metadata enter the DOM as text.
 3. During idle time the app parses the newest supported game and looks for previous scores. This does not start Stockfish. Selecting a game loads the main line with chess.js. Positions are indexed by half-move, with index zero for the initial position.
-4. A worker evaluates positions sequentially through the UCI protocol. Quick uses 75 ms per position, Deep uses 450 ms. The first cold worker also compiles the full WebAssembly engine. A completed score array is cached by engine family, budget, starting FEN and moves. Full-engine and old Lite results have separate cache keys.
+4. Quick uses 75 ms per position, Deep uses 450 ms. Native Android searches use Stockfish's C++ API. Browser searches use UCI through a WASM worker. Full 19 results from v1.1 remain readable under the same budget, starting FEN and moves. Lite results use separate cache keys.
 5. Each update appends newly completed grades and graph points. Existing piece elements slide using CSS transforms. Animated adjacent moves reuse elements, including the rook when castling. Long jumps load the destination directly. Captures are derived from the move prefix. Material is counted on the current board, so promotion changes the lead.
-6. A branch starts from the displayed FEN and uses the original prefix for capture history. Review work pauses while the variation is open. A separate variation key stores the branch point, mode, orientation, side, level, moves and remaining continuation. Returning restores the selected move and comparison mode, then resumes any unfinished analysis. Repetition tracking starts at the branch FEN.
+6. A branch starts from the displayed FEN and uses the original prefix for capture history. A separate variation key stores the branch point, mode, orientation, side, level, moves and remaining continuation. Returning restores the selected move and comparison mode. Repetition tracking starts at the branch FEN.
 7. Both-sides analysis serializes grading and a full-strength search on the practice worker. It displays up to five moves from the principal variation and converts the score to White's perspective. The first hint tap reveals the result. A second tap during calculation attaches a play request to that position's job. Changing position invalidates the job. Regular practice only searches for a hint on request.
 
 ## Scores and accuracy
@@ -42,11 +78,11 @@ When the public record has accuracy values, Knightly displays them. For a comple
 
 ## Practice and memory
 
-Full Stockfish 19 uses the single-threaded WebAssembly build. One review worker runs at a time. Consecutive queued games reuse the loaded worker after a UCI new-game reset and readiness check. The worker exits when the queue drains. Board priority, practice and variations can interrupt a review. During play, one practice worker handles grading, replies and hints sequentially. Stale worker responses are ignored.
+Android ships two ARM64 libraries built from the Stockfish 19 tag. The bridge picks DotProd where available and otherwise uses NEON. The network is copied from assets into private storage and checked against SHA-256 before the engine loads. A single Java executor owns the native engine, which runs two search threads. A foreground service accepts only explicit background jobs. It records results in a private file until WebView collects them. A Stop action cancels the queue after the current position. Force-stopping the app or removing the task can end unfinished work.
 
-History jobs share results by game position sequence and analysis speed. The queue maps game IDs to jobs so that re-sorting, filtering and syncing can rebuild rows without losing progress. Only the focused job updates the board. Closing a synced board detaches the viewer and leaves the job running. An imported PGN has no history row and is released when the user leaves.
+Web builds use the single-threaded WebAssembly worker. Consecutive reviews reuse it after a new-game reset. Practice and variations pause the browser queue. Web checkpoints are written every eight positions, when hidden and on interruption.
 
-The queue stores IDs and analysis speeds in local storage. The existing analysis key in IndexedDB holds a checkpoint every eight positions, on pause and when the page becomes hidden. Only a complete set of evaluations can populate accuracy. A cold start restores unfinished work as its archived games load. Android can suspend or terminate a WebView process. Knightly uses no persistent Android service or additional permissions.
+The screen store publishes immutable top-level library and practice snapshots. The controller still owns board navigation, live chess objects and some DOM bindings. Interactive move validation stays synchronous for touch latency. The worker parses history PGNs and validates native review moves. IndexedDB v2 preserves the original months store and adds preferences and sync metadata. A localStorage mirror keeps synchronous settings compatible with v1.1.
 
 - **250–1310** — depth 2 to 7, up to eight variations and a deterministic schedule for choosing lower-ranked lines. The allowed loss grows at lower settings. These values are approximate.
 - **1320–3190** — the engine's native UCI_Elo range with UCI_LimitStrength enabled.
