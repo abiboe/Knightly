@@ -2,7 +2,11 @@
 <style>
 *{box-sizing:border-box}body{margin:auto;background:#000000;color:#f2f4f4;font:15px system-ui;max-width:1100px;padding:0 23px;--m:#83edc3}header,.row,nav,section{display:flex;align-items:center;gap:12px}header{height:84px;border-bottom:1px solid #30363b;margin-bottom:20px;font-size:23px;letter-spacing:-1px}header i{background:var(--m);color:#000000;border-radius:12px;font:34px/42px serif;width:42px;text-align:center}button,input,select,textarea{background:#293138;color:inherit;border:0;padding:11px 15px;border-radius:10px;font:600 14px system-ui;cursor:pointer}button:hover{filter:brightness(1.23)}.push{margin-left:auto}.primary,.active{background:var(--m);color:#12231e}main{display:grid;grid-template-columns:1.48fr 1fr;gap:32px}.player{height:46px;display:flex;align-items:center;gap:10px;font-weight:600}.player:before{content:'';width:17px;height:17px;border-radius:5px;background:#101214;border:1px solid #626b70}.white:before{background:white}.frame{display:flex;gap:10px}#bar{background:#343c43;width:12px;border-radius:8px;overflow:hidden;display:flex;align-items:end}#fill{width:100%;background:#faf9ee;transition:height .45s}#board{position:relative;flex:1;aspect-ratio:1;border-radius:9px;overflow:hidden;background:conic-gradient(#66968a 25%,#e2eee2 0 50%,#66968a 0 75%,#e2eee2 0) 0 0/25% 25%}#board>*{position:absolute;width:12.5%;height:12.5%;transition:transform .3s cubic-bezier(.2,.7,.25,1)}#board svg{filter:drop-shadow(0 3px 1px #0003)}#board span{background:#ffdb5799}#board small{font:bold 11px system-ui;padding:2px;color:#193d38aa;display:flex;justify-content:space-between;align-items:end}aside{background:#191f25;border:1px solid #2c333a;border-radius:20px;padding:22px;display:flex;flex-direction:column;gap:17px;margin-top:6px}h1,h2,p{margin:0}h1{font-size:25px;letter-spacing:-.9px}small,footer,p{color:#a6b2bd;font-size:13px}section{background:#202d2c;border-radius:13px;padding:16px;display:block;line-height:1.8}h2{font-size:21px;color:var(--m)}#track{background:#354346;margin-top:10px;height:4px}#progress{height:100%;background:var(--m);transition:width .2s}#moves{overflow:auto;flex:1;height:0;scrollbar-width:thin;scrollbar-color:#38434a transparent}#moves div{display:grid;grid-template-columns:34px 1fr 1fr;align-items:center;padding:3px;color:#94a0ac}#moves div:nth-child(odd){background:#ffffff05}#moves button{text-align:left;background:transparent;color:white;padding:8px}#moves .active{background:var(--m);color:#132820}nav{justify-content:space-between}nav button{flex:1;font-size:19px;padding:9px}footer{text-align:center;padding:20px;font-size:12px}a{color:inherit}dialog{background:#191f25;color:white;border:1px solid #38434a;border-radius:18px;width:min(440px,95%)}dialog::backdrop{background:#000a}input,textarea{width:100%;cursor:text}dialog>*{margin-bottom:14px}#results{max-height:32vh;overflow:auto}#results button{width:100%;margin:3px auto}select{padding:8px} @media(max-width:780px){main{display:block}body{max-width:610px;padding:0 12px}header{height:64px;margin:0}aside{padding:14px;gap:10px}#moves{flex:auto;height:160px}nav{order:-1}.player{height:34px}#board small{font-size:8px}}@media(prefers-reduced-motion:reduce){*{transition:none!important}}
 </style>
-<header><i data-icon="knight"></i><b>Knightly<small class=signature>Developed by <em>@abiboe</em></small></b><button class="push primary" id="open">‹ My games</button><button id="sound" aria-label="Move sounds" aria-pressed="true" title="Move sounds"></button></header>
+<header><i data-icon="knight"></i><b>Knightly<small class=signature>Developed by <em>@abiboe</em></small></b>
+<button class="push primary" id="open">‹ My games</button>
+<button class=push id=returnLine hidden><i data-icon=back></i>Back to review</button>
+<button id=shareGame hidden aria-label="Share game" title="Share game" data-icon=share></button>
+<button id="sound" aria-label="Move sounds" aria-pressed="true" title="Move sounds"></button></header>
 <main><article><div class="row sideRow"><div id=topP class=player></div><div class=taken id=topTaken></div></div><div class=frame><div id=bar><div id=fill></div></div><div id=board></div></div>
 <div class="row belowBoard"><div><div class="player white" id=bottomP></div><div id=bottomTaken class=taken></div></div>
 <div id=bestTools class=push><button id=bestNow>Best move</button><button id=arrows aria-label="Best move arrows" aria-pressed=true></button></div>
@@ -17,14 +21,21 @@
 <section aria-live=polite><div id=feedback hidden></div><div class="row turnRow"><h2 id=turn></h2>
 <button id=hideHint hidden>Hide hint</button><button id=retryEngine hidden>Retry engine</button></div><p id=advice></p></section>
 <div id=mode class="row controls" hidden><button id=both>Both sides</button><button id=opponent>Vs Stockfish</button></div>
-<div class="row controls"><button id=restart>New game</button><button id=gameReview>Review game</button><button id=returnLine hidden>‹ Back to review</button></div>
+<div class="row controls"><button id=restart>New game</button><button id=gameReview>Review game</button></div>
 <div id=notation></div>
 </div>
 <aside><div class=row><h1>Game review</h1><button id=motion class="push picker" value=280 aria-label="Piece animation speed" aria-haspopup=dialog></button><button id=flip>⇅ Flip</button></div><p id=meta></p>
 <section class=coach><div class=row><i data-icon=knight></i><h2 id=grade></h2><b class=push id=score></b></div><div id=best></div>
 <p id=tip></p><small id=danger hidden></small><button id=hint hidden></button>
 <small id=status></small><div id=track><div id=progress></div></div></section>
-<div class="row controls"><button id=branch>Play this line</button><button class=primary id=advance>Next →</button></div>
+<div class="row controls" id=guide>
+<button id=explainMove aria-pressed=false><span data-icon=bulb></span>Explain</button>
+<button id=bestLine><span data-icon=star></span>Best</button>
+<button id=advance class=primary><span data-icon=right></span>Next</button>
+<button id=resumeGame class=primary hidden><span data-icon=play></span>Resume</button>
+</div>
+<div id=reviewDetail hidden aria-live=polite></div>
+<div id=reviewOptions class=row><button id=branch>Play this line</button></div>
 <button id=resumeLine hidden>Resume variation</button>
 <div class=row><b>Moves</b><button id=errors class=push>Next mistake</button><button aria-label="Analysis speed" id=speed class=picker value=75 aria-haspopup=dialog></button></div>
 <button id=evalChart aria-label="Evaluation graph. Tap a position to view it."><svg preserveAspectRatio=none viewBox="0 0 320 60"><path id=area fill="#e7efe9"/><path d="M0 30H320" stroke="#859294"/><g id=dots></g><path id=cursor stroke="#ff993d" stroke-width=2 /></svg></button>
@@ -203,4 +214,4 @@ header i{height:38px;width:38px}header .icon{width:28px;height:28px}
 @media(max-width:370px){.controls button{font-size:13px}#practicePanel .row{gap:5px}}
 </style>
 <link rel=stylesheet href=library.css>
-<script type=module src=app.js?v=41></script>
+<script type=module src=app.js?v=42></script>

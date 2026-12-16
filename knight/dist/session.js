@@ -16,7 +16,7 @@ export function createSession({store,repository,rules,reviews,library,recentScor
  function prepare(pgn){
   if(parsed.has(pgn))return Promise.resolve(parsed.get(pgn))
   if(!inflight.has(pgn)){
-   const promise=rules.parse(pgn).then(data=>retain(parsed,pgn,data)).finally(()=>inflight.delete(pgn))
+   const promise=rules.parse(pgn).then(data=>retain(parsed,pgn,{...data,pgn})).finally(()=>inflight.delete(pgn))
    inflight.set(pgn,promise)
   }
   return inflight.get(pgn)

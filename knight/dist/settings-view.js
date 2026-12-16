@@ -4,6 +4,12 @@ export function mountSettings(store){
  const remember=(key,value)=>send('preference',key,value)
 const $=id=>document.getElementById(id), board=$('board'),say=(id,v)=>{if($(id).textContent!==String(v))$(id).textContent=v}
 const paths={
+ bulb:'M9 17h6m-5 4h4M9 14c0-2-4-3-4-7A7 7 0 0 1 19 7c0 4-4 5-4 7Z',
+ star:'M12 2l3 6.4 7 .9-5.1 5 1.2 7L12 18l-6.1 3.3 1.2-7L2 9.3l7-.9z',
+ right:'M4 12h16m-7-7 7 7-7 7',
+ play:'M7 4l12 8-12 8z',
+ back:'M20 12H4m7-7-7 7 7 7',
+ share:'M9 11l6-4M9 13l6 4M9 12a3 3 0 1 1-6 0 3 3 0 1 1 6 0M21 5a3 3 0 1 1-6 0 3 3 0 1 1 6 0M21 19a3 3 0 1 1-6 0 3 3 0 1 1 6 0',
  close:'M6 6l12 12M18 6 6 18',
  eye:'M2 12Q12 -3 22 12Q12 27 2 12ZM15 12a3 3 0 1 0-6 0 3 3 0 1 0 6 0',
  hidden:'M3 3l18 18M9 5q8-2 13 7l-3 4M5 8l-3 4q5 9 14 6',
@@ -129,6 +135,22 @@ picker($('speed'),'Analysis speed','rapid',[[75,'Quick','75 ms per position'],[4
 motion.onchange=()=>{applyMotion();remember('glide',motion.value)}
 applyMotion()
 const notationInput=document.querySelector('textarea')
+function shareState(){
+ const {screen,practiceBoard}=getState()
+ const button=$('shareGame')
+ button.hidden=screen!=='review'&&!(screen==='practice'&&practiceBoard?.history.length)
+ button.title=screen==='practice'&&practiceBoard?.branch?'Share variation':'Share game'
+ button.setAttribute('aria-label',button.title)
+}
+store.subscribe('screen',shareState)
+store.subscribe('practiceBoard',shareState)
+$('shareGame').onclick=()=>send('shareGame')
+store.subscribe('downloadGame',({text})=>{
+ const link=document.createElement('a')
+ link.href=URL.createObjectURL(new Blob([text],{type:'application/x-chess-pgn'}))
+ link.download='Knightly-game.pgn';link.click()
+ setTimeout(()=>URL.revokeObjectURL(link.href),10000)
+})
 $('exportData').onclick=()=>{
  try{
   const json=send('export')

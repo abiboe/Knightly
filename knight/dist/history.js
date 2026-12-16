@@ -23,7 +23,7 @@ function record(g,username){
   /^1\/\d+$/.test(control)?Number(control.slice(2))/86400+'d':g.time_class
  return {name,format:g.time_class,title:[name,info,result,g.rules,opening,finish].join(' '),result,rules:g.rules,supported:g.rules==='chess'&&!!g.pgn,pgn:g.pgn,
   id:g.uuid||g.url||[g.end_time,g.white.username,g.black.username].join('-'),white:g.white,black:g.black,
-  end:g.end_time,rated:g.rated,rating:me.rating,accuracies:g.accuracies,fen:g.fen,clock,opening,finish}
+  end:g.end_time,rated:g.rated,rating:me.rating,accuracies:g.accuracies,fen:g.fen,clock,opening,finish,url:g.url}
 }
 function savedProfiles(){
  try{return JSON.parse(recall('profiles')||'[]').filter(u=>typeof u==='string'&&/^[a-z0-9_-]+$/.test(u))}

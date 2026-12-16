@@ -1,5 +1,17 @@
 # Player guide
 
+## Follow the review
+
+Tap **Next** to follow the recorded moves. Tap **Explain** for a comparison of the move and the engine choice. **Best** plays the recommended replacement on the board and inserts a blue, indented line under the original move. If the player already found the best move, the board shows that same move.
+
+In this view **Explain** asks Stockfish for a possible continuation. Tap a move to see its position. **Resume** returns to the original move, score and grade. **Play this line** opens a separate variation where you can try your own moves. The green **Back to review** button stays at the top while you scroll.
+
+## Share a game
+
+Use the share icon beside the speaker. In review it shares the original PGN, including any comments, player names and available Chess.com game link. In practice it shares the moves already played. In a variation it includes the original prefix and the moves up to the selected position. It omits any later continuation. To share the alternative instead of the original, first choose **Play this line**.
+
+Android opens its share sheet for you to choose an app. You can dismiss it without sending anything. Browsers with sharing support use their share sheet. Other browsers download a PGN file.
+
 ## Moving your library settings
 
 Open **Knightly 2.0 · Backup and restore** below the library. Choose **Export backup** and save the JSON file somewhere private. On the new device, choose **Import backup**, select the file and confirm the restore. Matching preferences and saved lines are replaced. Unrelated entries remain in place.

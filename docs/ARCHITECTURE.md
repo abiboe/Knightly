@@ -50,6 +50,8 @@ flowchart TD
 | `knight/dist/app.js` | Connect the store, controllers, views and adapters at startup |
 | `knight/dist/history.js` | Profile selection, cached startup, monthly archive coordination and stale-request protection |
 | `knight/dist/session.js` | Deduplicate parsing, cancel stale opens, coordinate foreground and background reviews and record timings |
+| `knight/dist/comparison.js` | Keep the original cursor while previewing a replacement, run a short continuation search on request and cancel it on exit |
+| `knight/dist/sharing.js` | Select the original PGN or build a separate line up to the practice cursor. Route it to Android, browser sharing or a file |
 | `knight/dist/library.js` | Derive library rows, filters, favorites and accuracy from stored records |
 | `knight/dist/practice.js` | Legal local moves, engine jobs, grading, hints, undo and variations |
 | `knight/dist/reviews.js` | Shared review queue, position searches, prioritization and recovery |

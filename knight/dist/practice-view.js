@@ -73,7 +73,8 @@ export function mountPractice(ui){
   $('notation').hidden=branch
   $('restart').hidden=$('gameReview').hidden=branch
   $('returnLine').hidden=!branch
-  say('open',branch?'‹ Review':'‹ My games')
+  $('open').hidden=branch
+  document.body.classList.toggle('variation',branch)
   if(active)window.scrollTo(0,0)
  })
  subscribe('practiceMode',({both})=>{

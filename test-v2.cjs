@@ -34,6 +34,22 @@ function architecture(){
   assert.deepEqual(calls,['position startpos','go depth 2','stop','quit'])
 }
 architecture()
+function sharing(){
+ const script=fs.readFileSync('knight/dist/sharing.js','utf8').replace(/^import .*/gm,'').replaceAll('export function','function')
+ w.eval(script)
+ const pgn='[White "guest"]\n[Black "member"]\n\n1. e4 {central} c5 *'
+ const url='https://www.chess.com/game/live/123456'
+ const share=(url,pgn)=>w.shareNotation({screen:'review',review:{record:{url},data:{pgn}}})
+ const text=share(url,pgn)
+ assert.ok(text.includes(url)&&text.includes(pgn))
+ assert.equal(share(url,text),text)
+ assert.equal(share('https://invalid.example/',pgn),pgn)
+ const game=new (require('chess.js').Chess)()
+ game.loadPgn(text)
+ assert.deepEqual(game.history(),['e4','c5'])
+ assert.equal(game.getHeaders().Link,url)
+}
+sharing()
 async function migration(){
   const old=indexedDB.open('knightly-games',1)
   old.onupgradeneeded=()=>old.result.createObjectStore('months').put({original:true},'old')

@@ -8,6 +8,7 @@ Knightly uses a public Chess.com username. It does not ask for your Chess.com pa
 | Display a profile photo | If supplied, a public image request to images.chesscomfiles.com under the user uploads path |
 | Open a PGN | The text pasted or selected through Android's file picker |
 | Play, analyze, request a hint | Positions and moves passed to native Stockfish on Android or a local browser worker |
+| Share game | The selected PGN text can include player names, game links, timestamps and comments. Android opens the system chooser. The app has no automatic recipient. A browser without a share sheet saves a PGN file. |
 | Open an external credit link | The selected HTTPS page opens in the device browser |
 
 Network providers can observe normal request metadata, including the device IP address. Profile API requests omit credentials. The app has no analytics SDK or remote account service. Android requires the INTERNET permission for sync. Imported games and practice positions do not need network access.

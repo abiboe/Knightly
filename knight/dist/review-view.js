@@ -11,6 +11,7 @@ function draw(i,showHint=false){
  dispatch('cursor',{ply:i,preview:showHint,flipped:rev})
 }
 subscribe('cursor',({ply:i,preview:showHint,flipped})=>{
+ resetGuide()
  rev=flipped
  armed=false;inspection='';selectionId++
  const prior=preview?idx-1:idx
@@ -96,6 +97,7 @@ function bestNow(v,bad){
 }
 $('bestNow').onclick=()=>{
  stop()
+ if(comparing()){launchVariation(false,null,comparing());return}
  if(armed){launchVariation(false);return}
  clearSelection();armed=true
  tipKey='';update()
@@ -183,6 +185,7 @@ $('evalChart').onclick=e=>{
 }
 $('advance').onclick=()=>go(idx+1)
 function update(){
+ guideButtons(comparing())
  let a=vals[idx-1],v=vals[idx]
  if(preview)v=a
  if(!preview)say('grade',label(idx))
@@ -216,6 +219,123 @@ function update(){
  $('progress').style.width=100*done/pos.length+'%'
  say('status',done===pos.length?'Review complete · White perspective':'Stockfish 19 · '+done+' / '+pos.length+' positions')
 }
+// Keep the main-line cursor fixed while examining an alternative.
+const comparing=()=>getState().comparison
+let detail=false,variationRow=null
+function guideButtons(line){
+ $('bestLine').hidden=$('advance').hidden=!!line
+ $('resumeGame').hidden=!line
+ $('explainMove').hidden=!!line?.expanded
+ $('explainMove').setAttribute('aria-pressed',String(detail))
+ $('reviewOptions').hidden=!!line
+ $('reviewDetail').hidden=!detail&&!line?.expanded
+ if(!line){
+  $('bestLine').disabled=!vals?.[Math.max(0,idx-1)]?.move
+  $('explainMove').disabled=!vals?.[idx]||!idx
+ }
+}
+function resetGuide(){
+ detail=false
+ if(comparing())send('closeComparison')
+ variationRow?.querySelectorAll('button').forEach(b=>b.setAttribute('aria-current','false'))
+ guideButtons(null)
+}
+function moveLabel(m){
+ return m.before.split(' ')[5]+(m.color==='w'?'. ':'… ')+m.san
+}
+function lineButtons({line,at,ply},container){
+ container.replaceChildren(...line.map((move,i)=>{
+  const b=document.createElement('button')
+  b.textContent=moveLabel(move)
+  b.setAttribute('aria-current',String(at===i))
+  b.onclick=()=>{
+   if(!comparing()){
+    go(ply);send('compare',ply,{line,ply,root:Math.max(0,ply-1)},i)
+   }else send('lineStep',i)
+  }
+  return b
+ }))
+}
+function renderComparison(state){
+ const {root,ply,line,at,expanded,pending,failed}=state
+ const move=line[at],first=line[0],played=hist[root]
+ guideButtons(state)
+ $('danger').hidden=$('hint').hidden=$('resumeLine').hidden=$('arrows').hidden=true
+ $('grade').dataset.alert='false'
+ say('grade',at===0?'Best · '+move.san:'Continuation · '+move.san)
+ say('best',!ply?'Starting position':first.lan===played.lan?'The game followed Stockfish’s choice.':'Played '+played.san+'  ·  Best '+first.san)
+ say('tip',at?explain(move):alternativeTip(first,vals[root+1]))
+ const score=vals[root]
+ say('score',at?'':score.mate||((score.cp>0?'+':'')+(score.cp/100).toFixed(2)))
+ $('fill').style.height=(50+48*Math.tanh(score.cp/500))+'%'
+ $('bestNow').disabled=false
+ $('bestNow').title='Continue this line in a variation'
+ say('bestNow','Play this line ↗')
+ $('bestNow').setAttribute('aria-pressed','true')
+ if(!variationRow){
+  variationRow=document.createElement('div')
+  variationRow.className='comparisonLine'
+ }
+ const parent=buttons[ply||1].parentElement
+ if(parent.nextElementSibling!==variationRow)parent.after(variationRow)
+ lineButtons(state,variationRow)
+ if(expanded){
+  const detailBox=$('reviewDetail')
+  const text=pending?'Checking the next moves…':failed?'The continuation is unavailable. Resume to return to your game.':
+   line.length>1?'Tap a move to follow Stockfish’s line.':'The game ends here.'
+  detailBox.textContent=text
+  if(line.length>1){
+   const choices=document.createElement('div')
+   choices.className='lineChoices';lineButtons(state,choices)
+   detailBox.append(choices)
+  }
+ }
+}
+subscribe('comparison',(state,prior)=>{
+ if(!state)return
+ const {root,line,at}=state,move=line[at]
+ if(!prior||prior.at!==at){
+  clearSelection()
+  const history=[...hist.slice(0,root),...line.slice(0,at+1)]
+  board.classList.remove('firstPosition')
+  if(!prior){
+   placeOpening(new Chess(pos[root]),null,names)
+   void board.offsetWidth
+   board.classList.remove('firstPosition')
+  }
+  paintBoard(new Chess(move.after),move,prior?at-prior.at:1,names,history)
+  arrow(move.lan,'alternate')
+  if(at===0)gradeBadge(move,'Best move')
+  if(prior&&Math.abs(at-prior.at)===1)playSound(move)
+ }
+ renderComparison(state)
+ if(!prior||state.line.length!==prior.line.length){
+  const box=$('moves').getBoundingClientRect()
+  $('moves').scrollTop+=variationRow.getBoundingClientRect().top-box.top-46
+ }
+})
+$('bestLine').onclick=()=>{
+ stop();armed=false;detail=false
+ send('compare',idx)
+ window.scrollTo(0,0)
+}
+$('resumeGame').onclick=()=>{stop();draw(idx);window.scrollTo(0,0)}
+$('explainMove').onclick=()=>{
+ stop()
+ if(comparing()){send('explainLine');return}
+ const a=vals[idx-1],v=vals[idx],played=hist[idx-1]
+ if(!played||!a||!v)return
+ detail=!detail
+ guideButtons(null)
+ if(!detail)return
+ const choice=new Chess(pos[idx-1]).move(a.move)
+ const lost=Math.max(0,(a.cp-v.cp)*(played.color==='w'?1:-1))
+ const why=played.lan===choice.lan?'That was Stockfish’s first choice. '+explain(played):
+  (v.mate||a.mate?'Compare the mating threats. ':lost>=10?'The evaluation dropped by '+(lost/100).toFixed(2)+' pawns for '+(played.color==='w'?'White':'Black')+'. ':'The two moves are close. ')+
+  choice.san+' instead of '+played.san+'. '+alternativeTip(choice,v)
+ say('reviewDetail',why)
+}
+
 let graded=0,faults=0
 
 let savedLine,reviewOwner,reviewRecord
@@ -245,6 +365,7 @@ subscribe('backgroundCount',count=>$('stopReviews').hidden=!count)
 subscribe('savedLine',line=>savedLine=line)
 subscribe('screen',screen=>{
  if(screen!=='library')return
+ if(comparing()&&getState().screen==='library')draw(idx)
  stop();selectionId++
  document.body.classList.toggle('warm',!!reviewRecord&&done===pos?.length)
  document.body.classList.remove('review')
@@ -285,6 +406,7 @@ subscribe('analysis',({reset,state,values,evaluated,official})=>{
  if(openingGame&&reset){openingGame=false;initializing=true;go(1);initializing=false}
  else if(preview&&reset&&!vals[idx-1])draw(idx)
  else update()
+ if(comparing())renderComparison(comparing())
  if(state==='failed')say('status','Engine unavailable. Reopen the game to retry.')
  if(state!=='done'&&evaluated!=null){
   say('status','Stockfish 19 · '+evaluated+' / '+pos.length+' positions')
@@ -302,6 +424,7 @@ subscribe('review',({data,owner:who,record,saved,reuse})=>{
  const {h,g,positions}=data
  loading(false)
  const canReuse=reuse&&hist===h&&reviewOwner===who
+ variationRow?.remove();variationRow=null;detail=false
  savedLine=saved
  reviewRecord=record
  reviewOwner=who
@@ -312,6 +435,7 @@ subscribe('review',({data,owner:who,record,saved,reuse})=>{
  const date=/^[0-9]{4}/.test(g.Date)?g.Date:''
  say('meta',[date,Math.ceil(h.length/2)+' moves',g.Result||'*'].filter(Boolean).join('  ·  '))
  if(canReuse){
+  guideButtons(null)
   const scrolled=window.scrollY>0
   document.body.classList.add('review')
   if(idx!==1||preview||armed||inspection||priorOrientation!==rev){preview=true;go(1)}
@@ -329,7 +453,7 @@ subscribe('review',({data,owner:who,record,saved,reuse})=>{
 
 $('speed').onchange=()=>{
  send('preference','speed',Number($('speed').value))
- if(preview)draw(idx)
+ if(preview||comparing())draw(idx)
  send('reanalyze')
 }
 $('flip').onclick=()=>dispatch('cursor',cursor=>({...cursor,flipped:!cursor.flipped}))
@@ -359,7 +483,7 @@ function chooseMove(legal,play){
  dialog.showModal()
 }
 board.addEventListener('click',async event=>{
- if(document.body.classList.contains('practice'))return
+ if(document.body.classList.contains('practice')||comparing())return
  stop()
  const box=board.getBoundingClientRect()
  const x=Math.floor((event.clientX-box.left)*8/box.width),y=Math.floor((event.clientY-box.top)*8/box.height)
@@ -380,12 +504,15 @@ board.addEventListener('click',async event=>{
   if(request===selectionId&&getState().screen==='review')chooseMove(legal.filter(m=>m.to===square),move=>launchVariation(false,move.lan))
  }
 })
-function launchVariation(resume,manual){
- const ply=currentPly(),choice=manual||vals[ply]?.move
+function launchVariation(resume,manual,line=null){
+ const ply=line?.root??currentPly(),choice=manual||vals[ply]?.move
+ const variation=line?{side:pos[ply].split(' ')[1],both:true,flipped:rev,
+  moves:line.line.slice(0,line.at+1).map(m=>m.lan),future:line.line.slice(line.at+1).map(m=>m.lan)}:resume?savedLine:null
+ if(line)resetGuide()
  if(!choice&&!resume)return
  const orientation=rev,wasPreview=preview,owner=reviewOwner
  stop();armed=false;clearSelection()
- send('playFrom',pos[ply],hist.slice(0,ply),choice,resume?savedLine:null,state=>{
+ send('playFrom',pos[ply],hist.slice(0,ply),choice,variation,state=>{
   savedLine=state.moves.length||state.future?.length?{...state,ply,fen:pos[ply]}:null
   send('saveLine',savedLine)
  },()=>{

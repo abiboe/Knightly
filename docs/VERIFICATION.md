@@ -2,7 +2,21 @@
 
 Tested on 16 December 2026. The same signing key and application ID were used for the update from 1.1. The launcher now shows **Knightly** and uses an adaptive knight icon.
 
-## Android build
+## 2.0 architecture and performance checks
+
+Build 4 separated the library, practice and review views, moved PGN imports and target generation into the chess worker, and added first-position and full-navigation measurements. A clean native and APK rebuild matched the installed digest `7fef4b2aa83d69435fb7a15f4f815145fc9ed1bb428cf107fc9b75671b5375b3`.
+
+On the Realme, a 36-move game outside the preload window showed its opening position at 26.4 ms and its full navigation at 65.7 ms. A top-row open with scores prepared took 40.8 ms. Three adjacent slides at 280 ms had 16–18 sampled positions. The Android activity took 323 ms to start cold. Opening a game is measured from a tap inside the library.
+
+Build 5 added sharing, the sticky return button, and inline comparisons. The browser test opens three unparsed 66-ply games after a fresh load. Measured opening positions took 16.8, 18.4 and 23.3 ms. The paired move lists took 39.2, 36.4 and 55.2 ms. Leaving while the worker was parsing did not reopen the game. The test played a recommended alternative, followed a continuation, resumed the original blunder, and reopened an indented move. A mock share target received the correct game, practice and variation PGNs. No messages were sent.
+
+The build 5 Android package and its independent build from a clean source export both had SHA-256 `937db7ce15e427c1410de1a93140bcda28fca916459ef8b45b392dbc5b77db05`. All 33 bundled assets and native binaries matched. Signatures verified with the original debug key.
+
+The live archive test on the refactored app loaded 1,265 games across 19 months, reloaded incrementally and recovered the entire history offline. During a later run with the sharing changes the browser reported a cross-origin failure. Two independent archive status checks timed out without receiving response headers. The local test suite uses a synthetic archive and does not depend on Chess.com availability.
+
+These values are observations of the app's post-frame task. Performance varies with workload and device. The full review runs independently. See [timing categories](BUILD.md).
+
+## Earlier 2.0 build 3
 
 The installed APK, the original signed APK and a second build from a clean source export had the same SHA-256 digest.
 

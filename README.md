@@ -29,6 +29,9 @@ The screenshots use a fictional profile and local practice positions.
 
 ## Features
 
+- **Guided review** — Explain, compare the best alternative on the board, follow a possible continuation and resume the exact recorded move.
+- **Sharing** — Share the recorded PGN, a practice game or your current variation using the Android or browser share sheet.
+
 - **History** — Sync completed public Chess.com games by username, save multiple profiles, filter by format, favorite games and switch between compact rows and board previews.
 - **Review** — Tap the blue button to analyze in the background. Queue several games and watch the progress turn into accuracy for both sides. Tap a player's name to open the board and compare moves.
 - **Practice** — Choose a side and strength before starting. Request a hint, undo your last turn or review the practice game.

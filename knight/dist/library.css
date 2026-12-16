@@ -202,3 +202,42 @@ button{touch-action:manipulation}
 #dataTools button{margin:5px 4px 0 0;color:#b3dbff;background:#193047}
 main.opening aside>.coach~*,main.opening #bestTools{visibility:hidden}
 main.opening aside>.row:first-child button{visibility:hidden}
+#guide button{display:flex;align-items:center;justify-content:center;gap:6px;font-weight:650;min-height:43px}
+#guide .icon{width:17px;height:17px}
+#guide #bestLine{background:#41341c;color:#ffdb89}
+#guide #explainMove{background:#193047;color:#b8dcff}
+#guide #explainMove[aria-pressed=true]{background:#b8dcff;color:#102034}
+#guide #resumeGame{background:var(--m);color:#062b1d}
+#guide #resumeGame .icon{fill:currentColor}
+@media(max-width:780px){
+ body.review aside{padding:10px}
+ #guide{order:-5}
+ aside .coach{order:-4}
+ #reviewDetail{order:-3}
+ aside nav{order:-2}
+ #reviewOptions,#resumeLine{order:2}
+ #evalChart,#accuracy{order:1}
+}
+#guide button:disabled{opacity:.5}
+#reviewDetail{font-size:14px;line-height:1.45;background:#121f2c;color:#d7ebff;border-radius:12px;padding:11px 13px}
+#reviewOptions{gap:6px}
+#reviewOptions button{flex:1;font-size:13px;padding:8px}
+#moves .comparisonLine{display:flex;flex-wrap:wrap;margin:1px 4px 4px 24px;padding:3px 6px;gap:2px;border-left:2px solid #67bfef;background:#10202c;border-radius:0 7px 7px 0}
+#moves .comparisonLine button{color:#bae1ff;font-size:13px;min-height:36px;padding:6px}
+#moves .comparisonLine button[aria-current=true],#reviewDetail button[aria-current=true]{color:#102333;background:#a4dbff}
+#reviewDetail .lineChoices{display:flex;flex-wrap:wrap;gap:4px;margin-top:7px}
+#reviewDetail button{font-size:13px;padding:7px;color:#bfe1ff;background:#21384c}
+#board i.alternate{background:#49bde5;box-shadow:none}
+#board i.alternate:after{border-left-color:#49bde5}
+@media(max-width:359px){#guide button{font-size:12px;gap:3px;padding:9px 4px}#guide .icon{height:14px;width:14px}}
+body.review header{gap:8px}
+body.variation header{position:sticky;top:0;background:#000;z-index:15}
+#shareGame,#returnLine{display:flex;align-items:center;justify-content:center;min-height:42px;padding:10px}
+#shareGame{color:#a8d9ff;background:#193047;width:42px;flex:none}
+#shareGame .icon{width:21px;height:21px}
+#returnLine{gap:5px;color:#98f6d1;background:#103c32;white-space:nowrap;font-size:14px;font-weight:650}
+#returnLine i{width:auto;height:auto;color:inherit;background:none}
+#returnLine .icon{height:18px;width:18px}
+body.variation #practicePanel>.controls:has(#restart){display:none}
+@media(max-width:415px){body.variation header>i{display:none}}
+@media(max-width:374px){body.review header>i{display:none}body.review header{gap:5px}body.variation header>b{display:none}body.variation #returnLine{margin-left:0;margin-right:auto}}

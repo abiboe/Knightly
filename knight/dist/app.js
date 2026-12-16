@@ -11,6 +11,8 @@ import {mountLibrary} from './library-view.js'
 import {mountPractice} from './practice-view.js'
 import {mountReview} from './review-view.js'
 import {mountSettings} from './settings-view.js'
+import {setupSharing} from './sharing.js'
+import {setupComparison} from './comparison.js'
 
 const store=createStore()
 const repository=createRepository()
@@ -29,6 +31,7 @@ store.on('export',()=>{
 })
 store.on('readBackup',repository.readBackup)
 const ui=mountSettings(store)
+setupSharing(store)
 const libraryView=mountLibrary({...ui,store})
 const boardView=mountReview({...ui,store})
 store.on('stopReplay',boardView.stop)
@@ -39,6 +42,7 @@ const reviews=setupReviews({Chess,...repository,lookup:key=>recentScores.get(key
  changed:task=>session.changed(task),validate:rules.validate})
 const library=setupLibrary({store,repository,progress:reviews.status})
 const session=createSession({store,repository,rules,reviews,library,recentScores})
+setupComparison(store,reviews)
 const historyController=createHistory({store,repository,library,
  restore:game=>reviews.restore(game,session.prepare),warm:session.warm})
 const playFrom=setupPractice({Chess,store,rules,remember,recall,

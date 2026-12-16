@@ -98,6 +98,25 @@ public final class NativeEngine {
   if(validId(id))ReviewForegroundService.file(context,id).delete();
  }
  @JavascriptInterface public void stopReviews(){ReviewForegroundService.cancelAll();}
+ @JavascriptInterface public void shareGame(String pgn){
+  if(closed||pgn==null||pgn.trim().isEmpty())return;
+  screen.post(()->{
+   if(closed)return;
+   Main activity=(Main)screen.getContext();
+   if(activity.isFinishing()||!activity.hasWindowFocus())return;
+   if(pgn.length()>120000){
+    android.widget.Toast.makeText(activity,"Game too large to share as text",android.widget.Toast.LENGTH_SHORT).show();
+    return;
+   }
+   Intent send=new Intent(Intent.ACTION_SEND).setType("text/plain")
+     .putExtra(Intent.EXTRA_SUBJECT,"Chess game · Knightly")
+     .putExtra(Intent.EXTRA_TEXT,pgn);
+   try{activity.startActivity(Intent.createChooser(send,"Share game"));}
+   catch(android.content.ActivityNotFoundException ex){
+    android.widget.Toast.makeText(activity,"No sharing app available",android.widget.Toast.LENGTH_SHORT).show();
+   }
+  });
+ }
  @JavascriptInterface public void exportBackup(String json){
   if(json==null||json.length()>4000000||closed)return;
   screen.post(()->{if(!closed)((Main)screen.getContext()).saveBackup(json);});
