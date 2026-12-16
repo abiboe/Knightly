@@ -1,0 +1,53 @@
+const fs=require('fs'),{JSDOM}=require('jsdom'),assert=require('assert'),{Chess}=require('chess.js')
+const w=new JSDOM(fs.readFileSync('knight/dist/index.html','utf8'),{url:'https://appassets.androidplatform.net/',runScripts:'outside-only',pretendToBeVisual:true}).window
+w.addEventListener('error',()=>{process.exitCode=1})
+w.Chess=Chess;w.indexedDB=require('fake-indexeddb').indexedDB;w.Worker=class{postMessage(){}terminate(){}};w.scrollTo=()=>{}
+w.fetch=async url=>({ok:true,json:async()=>url.endsWith('archives')?{archives:['2025/01','2025/02','2025/03','2025/04']}:url.endsWith('stats')?{chess_blitz:{last:{rating:1400}}}:{games:Array.from({length:11},(_,i)=>({white:{username:'user',result:'win'},black:{username:'other'+i,rating:1210},time_class:'blitz',end_time:1700000000+i,pgn:'[White "user"]\n[Black "other"]\n\n1. e4 e5 2. Nf3',rules:'chess'}))}})
+w.eval(fs.readFileSync('knight/dist/practice.js','utf8').replace('export function','function')+'\n'+fs.readFileSync('knight/dist/app.js','utf8').replace(/^import .*/gm,'')+`
+window.sync=sync
+window.scoreFixture=loss=>{
+ vals=[{cp:0,move:'d2d4',san:'d4'},{cp:-loss,move:'e7e5',san:'e5'}]
+ graded=0;faults=0;done=2;draw(1)
+}`)
+let el=id=>w.document.getElementById(id)
+;(async()=>{
+ await w.sync('user')
+ console.log(el('message').textContent)
+ assert.equal(el('games').children.length,30)
+ el('more').click()
+ assert.equal(el('games').children.length,44)
+ el('search').value='other3'
+ el('search').oninput()
+ assert.equal(el('games').children.length,4)
+ el('games').firstChild.click()
+ assert(w.document.body.classList.contains('review'))
+ for(const [loss,grade,mark] of [[50,'Inaccuracy','?!'],[100,'Mistake','?'],[200,'Blunder','??']]){
+  w.scoreFixture(loss)
+  assert.equal(el('grade').textContent,grade)
+  assert.equal(w.document.querySelector('.mark[data-square="e4"]').textContent,mark)
+  assert(w.document.querySelector('.target[data-square="e5"]'))
+  assert.equal(el('errors').textContent,'My errors (1)')
+  el('hint').click()
+  assert(!w.document.querySelector('.mark,.reply,.target'))
+  assert(w.document.querySelector('.suggestion'))
+ }
+ w.scoreFixture(49)
+ assert(!w.document.querySelector('.mark,.reply,.target'))
+ el('open').click()
+ el('switch').click()
+ assert.equal(w.localStorage.getItem('player'),'')
+ assert.equal(el('profiles').children.length,1)
+ w.fetch=async url=>({ok:true,json:async()=>url.endsWith('archives')?{archives:[]}:{} })
+ await w.sync('second')
+ assert.equal(el('games').children.length,0)
+ assert.equal(el('who').textContent,'second')
+ el('switch').click()
+ assert.deepEqual([...el('profiles').children].map(e=>e.textContent),['second','user'])
+ w.fetch=async()=>{throw Error()}
+ await el('profiles').lastChild.onclick()
+ console.log(el('message').textContent)
+ assert(el('message').textContent.includes('44 games'))
+ assert.equal(el('who').textContent,'user')
+ assert.deepEqual(JSON.parse(w.localStorage.getItem('profiles')),['user','second'])
+ console.log('passed')
+})()

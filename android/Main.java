@@ -1,0 +1,64 @@
+package app.knightly.av.review;
+import android.app.Activity;
+import android.webkit.*;
+import android.content.Intent;
+import android.net.Uri;
+import java.io.*;
+public class Main extends Activity {
+ WebView screen;
+ public void onBackPressed(){
+  screen.evaluateJavascript(
+   "(()=>{const dialog=document.querySelector('dialog[open]');"+
+   "if(dialog){dialog.close();return true}"+
+   "if(document.body.classList.contains('review')){document.getElementById('open').click();return true}return false})()",
+   new ValueCallback<String>(){public void onReceiveValue(String v){if(!"true".equals(v))finish();}});
+ }
+ ValueCallback<Uri[]> picker;
+ final String base="https://appassets.androidplatform.net/";
+ public void onCreate(android.os.Bundle b){
+ super.onCreate(b);
+ WebView w=new WebView(this); screen=w; android.widget.FrameLayout root=new android.widget.FrameLayout(this);root.setFitsSystemWindows(true);root.addView(w);setContentView(root);
+ w.getSettings().setJavaScriptEnabled(true); w.getSettings().setDomStorageEnabled(true);
+ // Identify the app consistently to the public games API across WebView versions.
+ w.getSettings().setUserAgentString("Knightly/1.1 (Android game review)");
+ w.getSettings().setAllowFileAccess(false);
+ w.getSettings().setAllowContentAccess(false);
+ w.setWebViewClient(new WebViewClient(){
+ public boolean shouldOverrideUrlLoading(WebView view,String url){
+ if(url.startsWith(base))return false;
+ if(url.startsWith("https://"))try{startActivity(new Intent(Intent.ACTION_VIEW,Uri.parse(url)));}catch(Exception ignored){}
+ return true;
+ }
+ public WebResourceResponse shouldInterceptRequest(WebView view,WebResourceRequest req){
+ String url=req.getUrl().toString();
+ if(url.startsWith("https://api.chess.com/pub/"))return null;
+ if(url.startsWith("https://images.chesscomfiles.com/uploads/v1/user/") && !req.isForMainFrame())return null;
+ String f=req.getUrl().getLastPathSegment();
+ if(url.startsWith(base)&&f!=null&&f.matches("[a-zA-Z0-9._-]+")){
+ String t=f.endsWith(".js")?"application/javascript":f.endsWith(".wasm")?"application/wasm":f.endsWith(".html")?"text/html":f.endsWith(".svg")?"image/svg+xml":f.endsWith(".png")?"image/png":f.endsWith(".webmanifest")?"application/manifest+json":"text/plain";
+ try{return new WebResourceResponse(t,t.startsWith("image/png")||t.endsWith("wasm")?null:"UTF-8",getAssets().open(f));}catch(IOException ignored){}
+ }
+ return new WebResourceResponse("text/plain","UTF-8",null);
+ }
+ });
+ w.setWebChromeClient(new WebChromeClient(){
+ public boolean onConsoleMessage(ConsoleMessage msg){
+  if(getPackageName().endsWith(".debug") && msg.message().matches("KnightlyTiming [01]( [0-9]+[.][0-9]){3}|KnightlyMotion [0-9]+ [0-9]+")){
+   android.util.Log.d("KnightlyTiming",msg.message());
+   return true;
+  }
+  return super.onConsoleMessage(msg);
+ }
+ public boolean onShowFileChooser(WebView view,ValueCallback<Uri[]> cb,FileChooserParams p){
+ if(picker!=null)picker.onReceiveValue(null);picker=cb;
+ try{startActivityForResult(new Intent(Intent.ACTION_OPEN_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE).setType("*/*"),1);}catch(Exception e){picker.onReceiveValue(null);picker=null;}return true;
+ }
+ });
+ boolean measure=getPackageName().endsWith(".debug") && getIntent().getBooleanExtra("measure",false);
+ w.loadUrl(base+"index.html"+(measure?"#measure":""));
+ }
+ protected void onActivityResult(int request,int result,Intent data){
+ super.onActivityResult(request,result,data);
+ if(request==1&&picker!=null){Uri u=result==RESULT_OK&&data!=null?data.getData():null;picker.onReceiveValue(u!=null&&"content".equals(u.getScheme())?new Uri[]{u}:null);picker=null;}
+ }
+}

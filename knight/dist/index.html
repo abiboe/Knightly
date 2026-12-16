@@ -1,0 +1,188 @@
+<!doctype html><meta charset=utf-8><meta name=viewport content="width=device-width,initial-scale=1"><link rel="manifest" href="manifest.webmanifest"><meta name="theme-color" content="#101418"><title>Knightly • Game review</title>
+<style>
+*{box-sizing:border-box}body{margin:auto;background:#101418;color:#f2f4f4;font:15px system-ui;max-width:1100px;padding:0 23px;--m:#83edc3}header,.row,nav,section{display:flex;align-items:center;gap:12px}header{height:84px;border-bottom:1px solid #30363b;margin-bottom:20px;font-size:23px;letter-spacing:-1px}header i{background:var(--m);color:#101418;border-radius:12px;font:34px/42px serif;width:42px;text-align:center}button,input,select,textarea{background:#293138;color:inherit;border:0;padding:11px 15px;border-radius:10px;font:600 14px system-ui;cursor:pointer}button:hover{filter:brightness(1.23)}.push{margin-left:auto}.primary,.active{background:var(--m);color:#12231e}main{display:grid;grid-template-columns:1.48fr 1fr;gap:32px}.player{height:46px;display:flex;align-items:center;gap:10px;font-weight:600}.player:before{content:'';width:17px;height:17px;border-radius:5px;background:#101214;border:1px solid #626b70}.white:before{background:white}.frame{display:flex;gap:10px}#bar{background:#343c43;width:12px;border-radius:8px;overflow:hidden;display:flex;align-items:end}#fill{width:100%;background:#faf9ee;transition:height .45s}#board{position:relative;flex:1;aspect-ratio:1;border-radius:9px;overflow:hidden;background:conic-gradient(#66968a 25%,#e2eee2 0 50%,#66968a 0 75%,#e2eee2 0) 0 0/25% 25%}#board>*{position:absolute;width:12.5%;height:12.5%;transition:transform .3s cubic-bezier(.2,.7,.25,1)}#board svg{filter:drop-shadow(0 3px 1px #0003)}#board span{background:#ffdb5799}#board small{font:bold 11px system-ui;padding:2px;color:#193d38aa;display:flex;justify-content:space-between;align-items:end}aside{background:#191f25;border:1px solid #2c333a;border-radius:20px;padding:22px;display:flex;flex-direction:column;gap:17px;margin-top:6px}h1,h2,p{margin:0}h1{font-size:25px;letter-spacing:-.9px}small,footer,p{color:#a6b2bd;font-size:13px}section{background:#202d2c;border-radius:13px;padding:16px;display:block;line-height:1.8}h2{font-size:21px;color:var(--m)}#track{background:#354346;margin-top:10px;height:4px}#progress{height:100%;background:var(--m);transition:width .2s}#moves{overflow:auto;flex:1;height:0;scrollbar-width:thin;scrollbar-color:#38434a transparent}#moves div{display:grid;grid-template-columns:34px 1fr 1fr;align-items:center;padding:3px;color:#94a0ac}#moves div:nth-child(odd){background:#ffffff05}#moves button{text-align:left;background:transparent;color:white;padding:8px}#moves .active{background:var(--m);color:#132820}nav{justify-content:space-between}nav button{flex:1;font-size:19px;padding:9px}footer{text-align:center;padding:20px;font-size:12px}a{color:inherit}dialog{background:#191f25;color:white;border:1px solid #38434a;border-radius:18px;width:min(440px,95%)}dialog::backdrop{background:#000a}input,textarea{width:100%;cursor:text}dialog>*{margin-bottom:14px}#results{max-height:32vh;overflow:auto}#results button{width:100%;margin:3px auto}select{padding:8px} @media(max-width:780px){main{display:block}body{max-width:610px;padding:0 12px}header{height:64px;margin:0}aside{padding:14px;gap:10px}#moves{flex:auto;height:160px}nav{order:-1}.player{height:34px}#board small{font-size:8px}}@media(prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+<header><i data-icon="knight"></i><b>Knightly</b><button class="push primary" id="open">‹ My games</button><button id="sound" aria-label="Move sounds" aria-pressed="true" title="Move sounds"></button></header>
+<main><article><div class=player id=topP></div><div class=frame><div id=bar><div id=fill></div></div><div id=board></div></div>
+<div class="row belowBoard"><div class="player white" id=bottomP></div><button class=push id=bestNow aria-pressed=true>Best move</button></div></article>
+<div id=practicePanel>
+<div class="row controls"><button id=ask class=primary>Best move</button><button id=undo>↶ Undo</button><button id=practiceFlip aria-label="Flip board">⇅ Flip</button></div>
+<section aria-live=polite><div class="row turnRow"><h2 id=turn></h2>
+<button id=applyHint hidden></button><button id=retryEngine hidden>Retry engine</button></div><p id=advice></p></section>
+<div class=strength>
+<div class=row><label for=gameLevel>Opponent strength</label><output class=push for=gameLevel id=levelName></output></div>
+<div class=scale><small>250</small><input id=gameLevel type=range min=250 max=3200 step=10 value=800><small>3200</small></div>
+</div>
+<div class="row controls"><button id=restart>New game</button><button id=gameReview>Review game</button></div>
+<div id=notation></div>
+</div>
+<aside><div class=row><h1>Game review</h1><label class="push motion"><select id=motion aria-label="Piece animation speed"><option value=420>Slow</option><option value=280 selected>Medium</option><option value=150>Fast</option><option value=0>Off</option></select></label><button id=flip>⇅ Flip</button></div><p id=meta></p>
+<section><div class=row><h2 id=grade></h2><b class=push id=score></b></div><div id=best></div>
+<p id=tip></p><small id=danger hidden></small><button id=hint hidden></button>
+<small id=status></small><div id=track><div id=progress></div></div></section>
+<div class=row><b>Moves</b><button id=errors class=push>Next mistake</button><select aria-label="Analysis speed" id=speed><option value=75>Quick</option><option value=450>Deep</option></select></div>
+<div id=moves></div><nav><button id=start title="Start">|‹</button><button id=prev title="Previous">‹</button><button class=primary id=play title="Play or pause">▶</button><button id=next title="Next">›</button><button id=end title="End">›|</button></nav></aside></main>
+<footer>Local analysis · <a href="https://github.com/nmrugg/stockfish.js/tree/v19.0.2">Stockfish 19 Lite</a> (<a href=gpl.txt>GPL</a>) · <a href=chess.txt>chess.js</a> · <a href=standard.svg>Cburnett / Rfc1394 / shaack, CC BY-SA 3.0</a></footer>
+<div id=home>
+<button id=practice><i data-icon="knight"></i><span id=practiceTitle>Play Stockfish</span><i data-icon="next"></i></button>
+<div id=welcome><div class=crest data-icon="knight"></div><h1>Review your games</h1><p>Connect your Chess.com profile to replay your games and learn from each move.</p>
+<form><label class=field><i data-icon="user"></i><input required maxlength=64 autocomplete=off autocapitalize=none spellcheck=false placeholder="Chess.com username" id=user aria-label="Chess.com username"></label><button class=primary>Connect profile →</button></form>
+<small>Public profile lookup · No password needed</small><div id=profiles hidden></div></div>
+<div id=library hidden>
+<div id=profile>
+<div class="row identity"><div id=avatar data-icon="knight"></div><div class=person><h2 id=who></h2><div id=joined></div></div>
+<button id=switch aria-label="Switch or add profile"><i data-icon="switch"></i>Switch</button></div>
+<div id=bio></div><div id=stats></div></div>
+<div class="row recent"><h2>My games</h2><button class=push id=refresh aria-label="Refresh games"><i data-icon="refresh"></i>Refresh</button></div>
+<label class=field><i data-icon="search"></i><input id=search placeholder="Opponent, format or date" aria-label="Search games"></label></div>
+<p id=message role=status></p><div id=games></div><button hidden id=more>Show more games</button>
+<details><summary>Offline PGN review</summary><textarea rows=4 placeholder="Paste game notation"></textarea><button class=primary id=paste>Review PGN</button><input type=file accept=".pgn,.txt"></details></div>
+<style>
+[hidden],body:not(.review) main,body:not(.review) #open,body.review #home{display:none!important}
+#home{max-width:660px;margin:auto;padding:18px 0}#welcome{max-width:440px;margin:5vh auto;text-align:center;padding:28px 20px;border-radius:24px;background:linear-gradient(150deg,#213935,#191f25 55%);border:1px solid #304641}
+.crest{font:82px serif;color:var(--m)}#welcome h1{font-size:30px}#welcome p{margin:14px auto 24px;line-height:1.6;font-size:15px}#home input{font-size:16px;cursor:text}#home form button,#more{width:100%;margin:12px 0;padding:14px}#library .row{flex-wrap:wrap;gap:6px}#who{overflow-wrap:anywhere}#stats,#message{margin:16px 0;color:#9ccebd}#games button{display:flex;justify-content:space-between;align-items:center;text-align:left;width:100%;padding:16px;margin:7px 0;background:#1d242a;gap:8px}#games small{display:block;margin-top:5px;font-weight:400}#games b{color:var(--m)}#games button:disabled{opacity:.65}details{margin-top:22px;color:#b3bec5}summary{cursor:pointer}details>*{margin:8px 0}
+</style>
+<style>
+#profiles{border-top:1px solid #394546;padding-top:14px;margin-top:20px;text-align:left}
+#profiles button{width:100%;text-align:left;display:flex;justify-content:space-between;margin-top:8px;align-items:center;overflow-wrap:anywhere}
+#profiles button:after{content:'›';color:var(--m);font-size:20px}
+section{line-height:1.45}#tip{color:#e2eee2;font-size:14px;margin:6px 0}#best{font-size:14px;color:#b6ccc4}
+#hint{background:#34504b;color:var(--m);padding:8px 12px;margin:3px 0 7px}#status{display:block}
+#grade[data-alert=true]{color:#ffb79d}
+#board i{height:2.2%;border-radius:50px;background:#126457;transform-origin:0 50%;z-index:5;box-shadow:0 0 0 1.5px #bcffde;pointer-events:none}
+#board i:after{content:'';position:absolute;right:-3px;top:50%;transform:translateY(-50%);border:10px solid transparent;border-left:16px solid #126457;border-right:0;filter:drop-shadow(1px 0 1px #bcffde)}
+#board .moving{z-index:2}#board .captured{opacity:0;transition:opacity .14s .08s;pointer-events:none}
+@media(max-width:780px){body.review aside{gap:8px}body.review section{padding:12px}#moves{height:158px}.row button{padding:9px 10px}#errors{font-size:13px}#track{margin-top:6px}}
+@media(prefers-reduced-motion:no-preference){#board .landing{animation:land .35s ease-out}@keyframes land{from{background:#fff7b6}to{background:#ffdb5799}}}
+</style>
+<style>
+body{display:flex;flex-direction:column;min-height:100vh}
+header{flex-shrink:0}
+footer{order:3;margin-top:auto;line-height:1.65}
+#home{width:100%;margin:0 auto}
+button{touch-action:manipulation}
+button:focus-visible,input:focus-visible{outline:2px solid var(--m);outline-offset:2px}
+.icon{display:block;flex:none;height:21px;width:21px}
+header i,#sound,.crest,#avatar,.format{display:grid;place-items:center}
+header i{height:38px;width:38px}header .icon{width:28px;height:28px}
+#sound{padding:10px;background:#1e262c;color:var(--m)}
+#sound .icon{width:21px;height:21px}body:not(.review) #sound{margin-left:auto}
+#sound[aria-pressed=false]{color:#a6b2bd}
+#welcome{margin:4vh auto 0;padding:28px 22px}
+.crest{width:82px;height:82px;margin:0 auto 18px;border-radius:24px;background:#83edc31a}
+.crest .icon{width:66px;height:66px}
+.field{position:relative;display:block;color:#a7b8c0}
+.field i{position:absolute;left:14px;top:50%;transform:translateY(-50%);pointer-events:none}
+#home .field input{padding:13px 14px 13px 44px;border:1px solid #344047;background:#1b2329;color:#f2f4f4;border-radius:13px;font-weight:450}
+.field input::placeholder{color:#a7b8c0}
+#profile{padding:18px 16px 14px;background:linear-gradient(125deg,#223a35,#1a272b 58%,#1b2128);border:1px solid #324841;border-radius:20px}
+#avatar{width:62px;height:62px;flex:none;color:#12342c;border-radius:16px;overflow:hidden;background:conic-gradient(#98d7c2 25%,#baf4da 0 50%,#98d7c2 0 75%,#baf4da 0) center/50% 50%}
+#avatar img{width:100%;height:100%;object-fit:cover}
+#avatar .icon{width:52px;height:52px}
+.person{min-width:0;flex:1}#who{color:#f5fcfa;font-size:22px;letter-spacing:-.5px}
+#joined,#bio{font-size:12px;color:#bdd0cd}#joined{margin-top:3px}
+#bio:empty{display:none}#bio{margin-top:12px}
+#switch,#refresh{display:inline-flex;align-items:center;gap:6px;font-size:13px;background:#ffffff0d;padding:10px;color:#deebe7}
+#switch .icon,#refresh .icon{width:16px;height:16px}#refresh{color:var(--m)}
+#stats{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));margin:15px 0 0;padding-top:14px;border-top:1px solid #ffffff1c}
+#stats>div{display:grid;justify-items:center;gap:4px;color:#bacacb;font-size:12px}
+#stats strong{font-size:19px;color:#f5faf8;font-variant-numeric:tabular-nums}
+.rapid{color:#82e7ba}.blitz{color:#ffd484}.bullet{color:#ffa586}.daily{color:#a8c8ff}
+.recent{margin:20px 0 12px}.recent h2{color:#f2f4f4;letter-spacing:-.5px}
+#message{font-size:13px;margin:12px 2px;color:#aac1ba}
+#games button{margin:0;padding:14px 12px;background:#1a2228;gap:12px;border-bottom:1px solid #2d363b;border-radius:0}
+#games button:first-child{border-radius:14px 14px 0 0}#games button:last-child{border-radius:0 0 14px 14px}
+#games button:only-child{border-radius:14px}
+#games button:hover{background:#25323a}
+#games span{flex:1;min-width:0;overflow-wrap:anywhere}
+#games small{font-size:12px}
+#games b{display:flex;align-items:center;gap:4px;font-size:13px}
+#games b.Loss{color:#ffac9a}#games b.Draw{color:#becad3}
+.format{width:36px;height:36px;background:#ffffff09;border-radius:11px;flex:none}
+#games b .icon{width:14px;color:#91aaa7}
+#board .piece{transition:transform var(--glide,280ms) cubic-bezier(.32,.08,.26,1);will-change:transform}
+#board .piece svg{display:block;width:100%;height:100%}
+#board .captured{transition:opacity calc(var(--glide,280ms)*.32) calc(var(--glide,280ms)*.48)}
+#board.instant .landing{animation:none}
+.motion{position:relative}
+.motion:before{content:'⇢';position:absolute;left:8px;top:50%;transform:translateY(-50%);pointer-events:none;color:var(--m);font-size:18px}
+#motion{padding:9px 4px 9px 27px;font-size:13px}
+@media(max-width:420px){aside h1{font-size:20px}aside>.row{gap:6px}}
+@media(max-width:350px){aside h1{font-size:17px}.motion:before{display:none}#motion{padding-left:4px}}
+@media(max-width:370px){#profile{padding:12px 9px}#avatar{width:46px;height:46px}#avatar .icon{width:39px;height:39px}#games button{gap:6px;padding:13px 8px}#switch .icon{display:none}header{gap:7px}#open{padding:10px}}
+</style>
+<dialog id=setup aria-labelledby=setupTitle>
+<h2 id=setupTitle>Play Stockfish</h2><p>Practice offline with optional hints.</p>
+<fieldset id=side><legend>Play as</legend><div>
+<label><input type=radio name=color value=w checked><span><svg viewBox="-2 -2 44 44" aria-hidden=true><use href="standard.svg#wn"/></svg>White</span></label>
+<label><input type=radio name=color value=b><span><svg viewBox="-2 -2 44 44" aria-hidden=true><use href="standard.svg#bn"/></svg>Black</span></label>
+<label><input type=radio name=color value=random><span><svg viewBox="0 0 24 24" fill=none stroke=currentColor stroke-width=2 stroke-linecap=round stroke-linejoin=round aria-hidden=true><path d="M3 6h2c6 0 7 12 13 12h3m-3-3 3 3-3 3M3 18h2c2 0 3-1 4.5-3M14 9c1.5-2 2.5-3 4-3h3m-3-3 3 3-3 3"/></svg>Random</span></label>
+</div></fieldset>
+<div class=strength>
+<div class=row><label for=level>Opponent strength</label><output class=push for=level id=setupLevel></output></div>
+<div class=scale><small>250</small><input id=level type=range min=250 max=3200 step=10 value=800><small>3200</small></div>
+<p>Ratings are approximate. Best move always uses full strength.</p>
+</div>
+<p id=replaceNote hidden>Starting a new game will replace your saved practice game.</p>
+<div class="row controls"><button id=cancelGame>Cancel</button><button class=primary id=startGame>Start game</button></div></dialog>
+<dialog id=promotion aria-labelledby=promoTitle><h2 id=promoTitle>Promote pawn</h2><div class=controls><button value=q>Queen</button><button value=r>Rook</button><button value=b>Bishop</button><button value=n>Knight</button></div></dialog>
+<style>
+#practice{display:flex;align-items:center;gap:12px;width:100%;padding:13px 16px;background:var(--m);color:#112d25;font-size:16px;border-radius:14px;margin-bottom:14px}
+#practice i:last-child{margin-left:auto}#practice i:first-child .icon{width:26px;height:26px}
+#practicePanel,.practice aside,.practice #bar{display:none}
+.practice #bestNow{display:none}
+.belowBoard{gap:6px;min-width:0}
+#bottomP{min-width:0;overflow:hidden;white-space:nowrap}
+#bottomP:before{flex-shrink:0}
+#bestNow{flex:none;font-size:13px;margin:4px 0 4px auto;padding:10px 11px;color:#b8c8ce}
+#bestNow[aria-pressed=true]{color:var(--m);background:#203a34}
+#bestNow[aria-pressed=true][data-reply=true]{color:#ffc1b5;background:#482629}
+#bestNow:disabled{color:#a6b2bd;background:transparent;cursor:default}
+.practice #practicePanel{display:flex;flex-direction:column;gap:12px;padding-top:10px}
+.practice #board{touch-action:none;user-select:none;cursor:pointer}
+.practice #board>*{pointer-events:none}
+.controls{gap:8px}.controls button{flex:1;padding:12px 6px;white-space:nowrap}
+#ask{flex:1.45}#practicePanel button:disabled{opacity:.48;cursor:default}
+#advice{color:#dae6e3;font-size:14px;margin-top:6px}
+.turnRow{min-height:40px;justify-content:space-between}
+#applyHint,#retryEngine{background:#35564f;color:var(--m);white-space:nowrap}
+#notation{color:#bacacb;font-size:14px;line-height:1.7;max-height:92px;overflow:auto;padding:0 4px}
+#setup label{display:flex;align-items:center;justify-content:space-between;font-weight:600}
+#setup .row{margin-bottom:0}
+#side{border:0;margin:0 0 16px;padding:0;min-width:0}
+#side legend{font-size:14px;font-weight:600;padding:0 0 9px}
+#side>div{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+#side label{position:relative;cursor:pointer}
+#side input{position:absolute;inset:0;height:100%;margin:0;opacity:0;cursor:pointer;z-index:1}
+#side span{display:grid;justify-items:center;align-content:center;gap:4px;width:100%;height:80px;background:#283138;border:1px solid #39454d;border-radius:12px;color:#e0e6e9;font-size:14px}
+#side svg{width:34px;height:34px;filter:drop-shadow(0 1px 1px #ffffff60)}
+#side [value=random]+span svg{padding:4px;filter:none}
+#side input:checked+span{color:#102920;background:var(--m);border-color:var(--m)}
+#side input:focus-visible+span{outline:2px solid white;outline-offset:2px}
+.strength{background:#1b232a;border:1px solid #334047;border-radius:14px;padding:12px 14px 5px;font-weight:600;font-size:14px}
+.strength output{color:var(--m);font-variant-numeric:tabular-nums}
+.strength p{font-weight:400;padding-bottom:7px}
+.scale{display:flex;align-items:center;gap:12px}
+.scale input{min-width:0;flex:1;margin:0;padding:0;height:44px;cursor:pointer;accent-color:var(--m);background:transparent;touch-action:pan-y}
+.scale input::-webkit-slider-thumb{transform:scale(1.3)}
+.scale small{font-size:12px}
+#advice{min-height:4.35em;line-height:1.45}
+#promotion .controls{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+#board .selected{background:#f8d440aa}
+#board .destination{z-index:4;background:radial-gradient(circle,#122c2590 22%,transparent 24%)}
+#board .take{background:radial-gradient(circle,transparent 55%,#17352d90 57%)}
+#board .dragged{z-index:9;transition:none;filter:drop-shadow(0 6px 4px #0004)}
+#board i.reply{background:#c53538;box-shadow:0 0 0 1.5px #ffe1d7}
+#board i.reply:after{border-left-color:#c53538;filter:drop-shadow(1px 0 1px #ffe1d7)}
+#board i.attack{z-index:4;height:0;margin-top:1.1%;border-top:3px dashed #c53538;border-radius:0;box-shadow:none;background:none;filter:drop-shadow(0 1px 1px #fff9)}
+#board i.attack:after{display:none}
+#board .mark{background:transparent;z-index:7;pointer-events:none}
+#board .mark b{position:absolute;right:0;top:0;display:grid;place-items:center;width:44%;aspect-ratio:1;border-radius:50%;font:bold clamp(11px,3.2vw,16px) system-ui;color:#fff;background:#bc252e;box-shadow:0 1px 3px #0005}
+#board .mark.Mistake b{background:#bc4706}
+#board .mark.Inaccuracy b{background:#ffd353;color:#382607}
+#board .target{box-shadow:inset 0 0 0 3px #bc252e;background:#e143461c;z-index:3;pointer-events:none}
+#board .checkline{border-radius:50%;box-shadow:inset 0 0 0 3px #bc252e;background:#f74f4f4a;pointer-events:none}
+#danger{display:block;color:#ffb4a2;margin:3px 0 6px}
+@media(max-width:370px){.controls button{font-size:13px}#practicePanel .row{gap:5px}}
+</style>
+<script type=module src=app.js?v=27></script>

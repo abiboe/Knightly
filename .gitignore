@@ -1,0 +1,20 @@
+node_modules/
+android/build/
+android/*.apk*
+android/*.p12
+android/.password
+*.zip
+evidence/
+*.keystore
+*.jks
+*.p12
+.env*
+*.pem
+*.pgn
+*.log
+knight/dist/stockfish-19-lite-single.*
+# Local release handoff, separate from the supported debug build
+START-HERE.md
+android/Setup-Knightly.cmd
+android/Sign.java
+android/build.sh

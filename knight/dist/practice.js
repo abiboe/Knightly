@@ -1,0 +1,290 @@
+// Practice owns a local board and worker. It never sends moves to an online service.
+export function setupPractice(ui){
+ const {Chess,$,board,say,arrow,highlight,playSound,remember,recall,paint,explain,pieces}=ui
+ const storageKey='knightly-practice-v1'
+ const legacyLevels=new Map([['0',800],['6',1600],['13',2300],['20',3200]])
+ function strength(value){
+  const rating=legacyLevels.get(String(value))??Number(value)
+  return Number.isInteger(rating)&&rating>=250&&rating<=3200&&rating%10===0?rating:800
+ }
+ function showStrength(input,output,value){
+  input.value=value
+  const text=value===3200?'Full · 3200':value<1320?'≈ '+value:String(value)
+  say(output,text)
+  input.setAttribute('aria-valuetext',value===3200?'3200, full strength':'About '+value)
+ }
+ let game,side,level,flipped,moves=[],selected='',hint=null,pointer=null
+ let engine,ready=false,job=null,timeout,failed=false
+ const active=()=>document.body.classList.contains('practice')
+ const myTurn=()=>active()&&game.turn()===side&&!game.isGameOver()
+ const playerNames=()=>side==='w'?['You','Stockfish 19 Lite']:['Stockfish 19 Lite','You']
+ const lastMove=()=>moves[moves.length-1]
+
+ function persist(){
+  remember(storageKey,JSON.stringify({side,level,moves:moves.map(m=>m.lan)}))
+  say('practiceTitle','Resume Stockfish game')
+ }
+ function stopEngine(){
+  clearTimeout(timeout)
+  engine?.terminate()
+  engine=null;ready=false;job=null;failed=false
+ }
+ function engineFailure(){
+  stopEngine();failed=true;status()
+ }
+ // Below Stockfish's UCI floor, mix best play with progressively lower-ranked
+ // lines at shallow depth. Only use candidates from the same completed search.
+ function beginnerMove(search,best){
+  const lines=search.lines
+  if(!lines.length||lines[0]?.move!==best||lines[0].mate)return best
+  const turn=Math.floor(moves.length/2)
+  const allowance=(1320-search.rating)/1070
+  const rank=Math.round([.45,0,.75,.25,0,1,.6,0][turn%8]*allowance*(lines.length-1))
+  for(let i=rank;i>0;i--){
+   const line=lines[i]
+   if(line&&!line.mate&&lines[0].score-line.score<=35+400*allowance)return line.move
+  }
+  return best
+ }
+ function sendSearch(){
+  const {rating,hint}=job
+  const limited=rating>=1320&&rating<3200
+  engine.postMessage('setoption name Skill Level value 20')
+  engine.postMessage('setoption name MultiPV value '+(rating<1320?8:1))
+  engine.postMessage('setoption name UCI_LimitStrength value '+limited)
+  if(limited)engine.postMessage('setoption name UCI_Elo value '+rating)
+  engine.postMessage('position startpos'+(moves.length?' moves '+moves.map(m=>m.lan).join(' '):''))
+  if(rating<1320)engine.postMessage('go depth '+job.depth)
+  else engine.postMessage('go movetime '+(hint?420:Math.round(250+500*(rating-1320)/1880)))
+ }
+ function think(isHint){
+  if(job||!active()||game.isGameOver()||myTurn()!==isHint)return
+  failed=false
+  const rating=isHint?3200:level
+  job={hint:isHint,position:game.fen(),rating,depth:2+Math.floor((rating-250)/180),lines:[],
+   earliest:performance.now()+Number($('motion').value)}
+  status()
+  timeout=setTimeout(engineFailure,12000)
+  if(ready){sendSearch();return}
+  try{
+   const w=engine=new Worker('stockfish-19-lite-single.js')
+   w.onerror=()=>{if(engine===w)engineFailure()}
+   w.onmessage=({data})=>{
+    if(engine!==w||!job||!active())return
+    if(data==='uciok'){w.postMessage('isready');return}
+    if(data==='readyok'){ready=true;sendSearch();return}
+    if(job.rating<1320&&data.startsWith('info depth '+job.depth+' ')){
+     const line=data.match(/ multipv (\d+) score (cp|mate) (-?\d+) .* pv (\S+)/)
+     if(line)job.lines[Number(line[1])-1]={move:line[4],score:Number(line[3]),mate:line[2]==='mate'}
+    }
+    if(!data.startsWith('bestmove '))return
+    if(job.position!==game.fen()){stopEngine();return}
+    const best=data.split(' ')[1]
+    const choice=job.rating<1320?beginnerMove(job,best):best
+    const legal=game.moves({verbose:true})
+    const move=legal.find(m=>m.lan===choice)||legal.find(m=>m.lan===best)
+    if(!move){engineFailure();return}
+    clearTimeout(timeout)
+    if(job.hint){
+     job=null
+     hint=move
+     selected=''
+     markers();status()
+    }else{
+     // Give the player's slide time to finish even on very short searches.
+     timeout=setTimeout(()=>{job=null;commit(move)},Math.max(0,job.earliest-performance.now()))
+    }
+   }
+   w.postMessage('uci')
+  }catch{engineFailure()}
+ }
+ function status(){
+  const over=game.isGameOver(),ours=game.turn()===side
+  let title=ours?(game.inCheck()?'You’re in check':'Your move'):'Stockfish is thinking…'
+  let detail=ours?'Tap a piece, then its destination, or drag it.':'Playing as '+(side==='w'?'White':'Black')+'.'
+  if(over){
+   title=game.isCheckmate()?(ours?'Checkmate · You lost':'Checkmate · You won'):'Draw'
+   detail=game.isStalemate()?'Stalemate.':game.isInsufficientMaterial()?'Insufficient material.':
+    game.isThreefoldRepetition()?'Threefold repetition.':game.isDrawByFiftyMoves()?'Fifty-move rule.':'Review the game to see the turning points.'
+  }else if(failed){
+   title='Engine paused';detail='Retry to restart Stockfish from this position.'
+  }else if(job?.hint){
+   detail='Looking for your strongest move…'
+  }else if(hint){
+   title='Try '+hint.san
+   detail='Move the '+pieces[hint.piece]+' from '+hint.from+' to '+hint.to+'. '+explain(hint)
+  }else if(ours&&lastMove()){
+   detail='Stockfish played '+lastMove().san+'. '+(game.inCheck()?'Get your king out of check.':'Select a piece to see legal moves.')
+  }
+  say('turn',title);say('advice',detail)
+  $('ask').disabled=over||!ours||!!job||failed
+  say('ask',job?.hint?'Thinking…':hint?'Hide hint':'Best move')
+  $('applyHint').hidden=!hint
+  if(hint)say('applyHint','Play '+hint.san)
+  $('retryEngine').hidden=!failed
+  $('undo').disabled=moves.length<=(side==='b'?1:0)
+  $('gameReview').disabled=!moves.length
+ }
+ function markers(){
+  board.querySelectorAll('.selected,.destination,.suggestion,.checkline').forEach(el=>el.remove())
+  if(game.inCheck()){
+   const king=game.board().flat().find(p=>p?.type==='k'&&p.color===game.turn())
+   if(king)highlight(king.square,'checkline')
+  }
+  if(selected){
+   highlight(selected,'selected')
+   const seen=new Set()
+   for(const move of game.moves({square:selected,verbose:true})){
+    if(!seen.has(move.to))highlight(move.to,move.captured?'destination take':'destination')
+    seen.add(move.to)
+   }
+  }
+  if(hint)arrow(hint.lan)
+ }
+ function display(delta){
+  paint(game,lastMove(),delta,playerNames(),flipped)
+  markers();status()
+  say('notation',moves.map((m,i)=>(i%2?'':(i/2+1)+'. ')+m.san).join('  '))
+  $('notation').scrollTop=$('notation').scrollHeight
+ }
+ function commit(move){
+  if(job)stopEngine()
+  const played=game.move(move.lan)
+  moves.push(played);hint=null;selected='';failed=false
+  persist();playSound(played);display(1)
+  if(game.isGameOver())stopEngine()
+  else if(!myTurn())think(false)
+ }
+ function start(saved){
+  const next=new Chess()
+  const history=saved.moves.map(lan=>next.move(lan))
+  if(!['w','b'].includes(saved.side))throw Error('Invalid practice settings')
+  stopEngine()
+  game=next;side=saved.side;level=strength(saved.level);flipped=side==='b'
+  showStrength($('gameLevel'),'levelName',level)
+  moves=history;hint=null;selected='';pointer=null
+  board.replaceChildren()
+  document.body.classList.add('review','practice')
+  window.scrollTo(0,0);persist();display(0)
+  if(!myTurn()&&!game.isGameOver())think(false)
+ }
+ function leave(){
+  stopEngine();pointer=null
+  document.body.classList.remove('practice')
+  board.replaceChildren()
+ }
+ function setup(){
+  $('side').querySelector('[value="'+(side||'w')+'"]').checked=true
+  showStrength($('level'),'setupLevel',level??800)
+  $('replaceNote').hidden=!recall(storageKey)
+  $('setup').showModal()
+ }
+ $('level').oninput=e=>showStrength(e.target,'setupLevel',e.target.valueAsNumber)
+ $('gameLevel').oninput=e=>{
+  level=e.target.valueAsNumber
+  showStrength(e.target,'levelName',level)
+ }
+ $('gameLevel').onchange=persist
+ if(recall(storageKey))say('practiceTitle','Resume Stockfish game')
+ $('practice').onclick=()=>{
+  if(recall(storageKey)){
+   try{start(JSON.parse(recall(storageKey)));return}catch{remember(storageKey,'')}
+  }
+  setup()
+ }
+ $('startGame').onclick=()=>{
+  const color=$('side').querySelector('input:checked').value
+  $('setup').close()
+  start({side:color==='random'?(Math.random()<.5?'w':'b'):color,level:$('level').value,moves:[]})
+ }
+ $('cancelGame').onclick=()=>$('setup').close()
+ $('restart').onclick=setup
+ $('open').addEventListener('click',()=>{if(active())leave()},{capture:true})
+ $('practiceFlip').onclick=()=>{flipped=!flipped;display(0)}
+ $('retryEngine').onclick=()=>think(myTurn())
+ $('ask').onclick=()=>{
+  if(hint){hint=null;markers();status();return}
+  think(true)
+ }
+ $('applyHint').onclick=()=>{if(hint&&myTurn())commit(hint)}
+ $('undo').onclick=()=>{
+  if($('undo').disabled)return
+  stopEngine();hint=null;selected=''
+  let delta=0
+  do{game.undo();moves.pop();delta--}while(moves.length&&game.turn()!==side)
+  persist();display(delta)
+ }
+ $('gameReview').onclick=()=>{
+  if(!moves.length)return
+  const [white,black]=playerNames()
+  game.setHeader('White',white);game.setHeader('Black',black)
+  game.setHeader('Result',game.isCheckmate()?(game.turn()==='w'?'0-1':'1-0'):game.isDraw()?'1/2-1/2':'*')
+  const pgn=game.pgn()
+  $('open').click()
+  ui.review(pgn,'You')
+ }
+ function square(event){
+  const bounds=board.getBoundingClientRect()
+  const x=Math.floor(8*(event.clientX-bounds.left)/bounds.width)
+  const y=Math.floor(8*(event.clientY-bounds.top)/bounds.height)
+  if(x<0||y<0||x>7||y>7)return ''
+  return 'abcdefgh'[flipped?7-x:x]+(flipped?y+1:8-y)
+ }
+ function attempt(to){
+  const legal=game.moves({square:selected,verbose:true}).filter(m=>m.to===to)
+  if(legal.length===1){commit(legal[0]);return}
+  if(legal.length>1){
+   const dialog=$('promotion')
+   dialog.querySelectorAll('button').forEach(button=>{
+    button.onclick=()=>{dialog.close();commit(legal.find(m=>m.promotion===button.value))}
+   })
+   dialog.showModal()
+  }
+ }
+ function clearDrag(){
+  if(pointer?.piece){
+   pointer.piece.classList.remove('dragged')
+   pointer.piece.style.translate=''
+  }
+  pointer=null
+ }
+ board.addEventListener('pointerdown',e=>{
+  if(!myTurn()||!e.isPrimary||e.button!==0)return
+  const from=square(e)
+  if(!from)return
+  const own=game.get(from)?.color===side
+  if(!own&&!selected)return
+  const piece=own?board.querySelector('.piece:not(.captured)[data-s="'+from+'"]'):null
+  pointer={id:e.pointerId,x:e.clientX,y:e.clientY,from,piece,previous:selected}
+  board.setPointerCapture(e.pointerId)
+  if(own){
+   if(job?.hint){stopEngine();status()}
+   selected=from;markers()
+  }
+ })
+ board.addEventListener('pointermove',e=>{
+  if(!pointer?.piece||pointer.id!==e.pointerId)return
+  const dx=e.clientX-pointer.x,dy=e.clientY-pointer.y
+  if(Math.hypot(dx,dy)<5&&!pointer.dragging)return
+  pointer.dragging=true
+  pointer.piece.classList.add('dragged')
+  pointer.piece.style.translate=dx+'px '+dy+'px'
+ })
+ board.addEventListener('pointercancel',clearDrag)
+ board.addEventListener('pointerup',e=>{
+  if(pointer?.id!==e.pointerId)return
+  const {previous,from,piece,dragging}=pointer,to=square(e)
+  clearDrag()
+  if(!myTurn())return
+  if(piece&&to===from){
+   if(previous===from&&!dragging)selected=''
+   markers()
+  }else if(selected&&to){
+   attempt(to)
+   // A dropped piece already travelled with the finger. Don't replay its slide.
+   if(dragging&&piece?.dataset.s===to){
+    for(const animation of piece.getAnimations())if(animation.transitionProperty==='transform')animation.cancel()
+   }
+  }
+ })
+}
