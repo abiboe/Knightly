@@ -503,8 +503,27 @@ function warmLatest(id){
   }catch{} // Leave unsupported PGNs to the normal review error message.
  })
 }
-$('paste').onclick=()=>review(document.querySelector('textarea').value)
-document.querySelector('[type=file]').onchange=async e=>{if(e.target.files.length)review(await e.target.files[0].text())}
+const notationInput=document.querySelector('textarea')
+function importPgn(text){
+ say('pgnError','')
+ try{
+  try{parseGame(text)}catch{
+   // A phone keyboard can capitalize a pawn file after "4. ". Never change B (bishop).
+   const corrected=text.replace(/(\b\d+\.{1,3}\s*)([AC-H])(?=[1-8](?:[+#?!]*)(?:\s|$))/g,(_,n,file)=>n+file.toLowerCase())
+   if(corrected===text)throw Error()
+   parseGame(corrected)
+   text=corrected
+  }
+  load(text)
+ }catch{say('pgnError','Check the moves and letter case. Try 1. e4 e5 2. Nf3 Nc6.')}
+}
+notationInput.oninput=()=>say('pgnError','')
+$('paste').onclick=()=>importPgn(notationInput.value)
+document.querySelector('[type=file]').onchange=async e=>{
+ const file=e.target.files[0]
+ if(!file)return
+ try{importPgn(await file.text())}catch{say('pgnError','Could not read that file. Try pasting the moves.')}
+}
 $('open').onclick=()=>{stop();analysisId++;worker?.terminate();worker=null;document.body.classList.remove('review');window.scrollTo(0,0)}
 const library=setupLibrary({$,icon,say,recall,remember,render:()=>{limit=30;render()}})
 function render(){

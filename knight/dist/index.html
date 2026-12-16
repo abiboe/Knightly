@@ -41,7 +41,7 @@
 <div class="row filters"><button id=favorites aria-pressed=false><i data-icon=heart></i> Saved</button><button id=order>Latest first ↓</button><button id=layout class=push aria-pressed=false>Boards</button></div>
 <label class=field><i data-icon="search"></i><input id=search placeholder="Opponent, format or date" aria-label="Search games"></label></div>
 <p id=message role=status></p><div id=columns hidden><span>Players</span><span>Result</span><span>Accuracy</span></div><div id=games></div><button hidden id=more>See more</button>
-<details><summary>Offline PGN review</summary><textarea rows=4 placeholder="Paste game notation"></textarea><button class=primary id=paste>Review PGN</button><input type=file accept=".pgn,.txt"></details></div>
+<details><summary>Offline PGN review</summary><textarea rows=4 aria-label="Game notation" autocapitalize=none autocorrect=off spellcheck=false autocomplete=off placeholder="Paste game notation"></textarea><p id=pgnError role=alert></p><button class=primary id=paste>Review PGN</button><input type=file accept=".pgn,.txt"></details></div>
 <style>
 [hidden],body:not(.review) main,body:not(.review) #open,body.review #home{display:none!important}
 #home{max-width:660px;margin:auto;padding:18px 0}#welcome{max-width:440px;margin:5vh auto;text-align:center;padding:28px 20px;border-radius:24px;background:linear-gradient(150deg,#213935,#191f25 55%);border:1px solid #304641}
@@ -191,4 +191,4 @@ header i{height:38px;width:38px}header .icon{width:28px;height:28px}
 @media(max-width:370px){.controls button{font-size:13px}#practicePanel .row{gap:5px}}
 </style>
 <link rel=stylesheet href=library.css>
-<script type=module src=app.js?v=28></script>
+<script type=module src=app.js?v=29></script>

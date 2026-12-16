@@ -22,8 +22,10 @@ export function setupPractice(ui){
  const lastMove=()=>moves[moves.length-1]
 
  function persist(){
-  if(branch){branch.save({side,level,moves:moves.map(m=>m.lan)});return}
-  remember(storageKey,JSON.stringify({side,level,moves:moves.map(m=>m.lan)}))
+  const state={side,level,moves:moves.map(m=>m.lan)}
+  if(feedback)state.feedback={lan:feedback.played.lan,grade:feedback.grade,detail:feedback.detail}
+  if(branch){branch.save(state);return}
+  remember(storageKey,JSON.stringify(state))
   say('practiceTitle','Resume Stockfish game')
  }
  function clearGrade(){
@@ -59,7 +61,7 @@ export function setupPractice(ui){
    // Engine scores use the side to move, which changes after the move.
    feedback={played,grade:ui.gradeMove(job.best,played.lan,job.before+job.score),
     detail:job.best===played.lan?'':'Best was '+new Chess(played.before).move(job.best).san}
-   showGrade()
+   showGrade();persist()
   }
   job.grading=null
   sendSearch()
@@ -211,6 +213,12 @@ export function setupPractice(ui){
   say('open',branch?'‹ Review':'‹ My games')
   showStrength($('gameLevel'),'levelName',level)
   moves=history;hint=null;selected='';pointer=null
+  const played=moves.at(lastMove()?.color===side?-1:-2)
+  const prior=saved.feedback
+  if(played&&played.color===side&&played.lan===prior?.lan&&
+     ['Best move','Good move','Inaccuracy','Mistake','Blunder'].includes(prior.grade)){
+   feedback={played,grade:prior.grade,detail:prior.detail}
+  }
   board.replaceChildren()
   document.body.classList.add('review','practice')
   window.scrollTo(0,0);persist();display(0)
