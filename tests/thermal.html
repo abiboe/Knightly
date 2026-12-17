@@ -1,0 +1,89 @@
+<!doctype html>
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'unsafe-inline'; connect-src 'none'">
+<title>Knightly · Engine test</title>
+<style>
+body{color:#eee;background:#000;font:16px/1.5 system-ui;padding:10vh 6vw}
+h1{font-size:26px;margin:6px 0}small{color:#87edbc;font-weight:700}
+p{color:#bbb}progress,button{width:100%;accent-color:#87edbc}
+button{border:none;background:#87edbc;color:#071c13;border-radius:14px;padding:16px;font:bold 16px system-ui}
+button:disabled{opacity:.6}
+</style>
+<small>KNIGHTLY &nbsp; / &nbsp; STOCKFISH 19</small>
+<h1>Engine endurance test</h1>
+<p>20 synthetic games · 1,000 positions<br>Quick review · 75 ms per position</p>
+<p>Runs here for about two minutes. Leaving this screen stops the test. Your library stays untouched.</p>
+<progress max="1000" value="0"></progress>
+<p id="status" aria-live="polite">Ready to start</p>
+<button disabled>Run 20 games</button>
+<script type="module">
+import {Chess} from './chess.js'
+import {createEngine} from './engine.js'
+const button=document.querySelector('button'),status=document.querySelector('#status'),bar=document.querySelector('progress')
+const openings=['e4 e5 Nf3 Nc6','d4 d5 c4 e6','e4 c5 Nf3 d6','d4 Nf6 c4 g6','e4 e6 d4 d5',
+ 'c4 e5 Nc3 Nf6','e4 c6 d4 d5','Nf3 d5 g3 c5','d4 d5 Bf4 Nf6','e4 d5 exd5 Qxd5']
+function positions(index){
+ let seed=12031+index
+ for(let attempt=0;attempt<10;attempt++){
+  const game=new Chess(),line=[]
+  for(const san of openings[index%10].split(' ')){line.push(game.fen());game.move(san)}
+  while(line.length<50&&!game.isGameOver()){
+   line.push(game.fen())
+   const legal=game.moves()
+   seed=(Math.imul(seed,1664525)+1013904223)>>>0
+   game.move(legal[seed%legal.length])
+  }
+  if(line.length===50)return line
+ }
+ throw Error('Could not prepare positions')
+}
+let engine,timeout
+function finish(reason){
+ clearTimeout(timeout)
+ engine?.quit()
+ engine=null
+ button.disabled=true
+ button.textContent='Press Back to exit'
+ status.textContent=({stop:'Stopped',done:'Complete',failed:'Search failed'})[reason]+' · '+bar.value+' positions'
+ console.info('Bench '+reason+' '+bar.value)
+}
+function start(){
+ button.textContent='Stop test'
+ button.onclick=()=>finish('stop')
+ engine=createEngine()
+ let game=0,ply=0,line,startTime,nodes,lastNodes
+ engine.onerror=()=>finish('failed')
+ function next(){
+  if(!engine)return
+  if(document.hidden)return finish('stop')
+  if(!ply){
+   try{line=positions(game)}catch{return finish('failed')}
+   nodes=0
+   engine.postMessage('ucinewgame')
+   status.textContent='Game '+(game+1)+' of 20'
+   startTime=performance.now()
+  }
+  lastNodes=0
+  timeout=setTimeout(()=>finish('failed'),10000)
+  engine.analyze('fen '+line[ply],'movetime 75')
+ }
+ engine.subscribe(({type,data})=>{
+  if(type==='info')lastNodes=Number(data.match(/ nodes (\d+)/)?.[1]||lastNodes)
+  if(type!=='bestmove')return
+  clearTimeout(timeout)
+  if(!lastNodes||!/^bestmove [a-h][1-8][a-h][1-8]/.test(data))return finish('failed')
+  nodes+=lastNodes
+  bar.value++
+  if(++ply===line.length){
+   console.info(['Bench game',++game,ply,Math.round(performance.now()-startTime),nodes].join(' '))
+   if(game===20)return finish('done')
+   ply=0
+  }
+  next()
+ })
+ next()
+}
+document.addEventListener('visibilitychange',()=>{if(document.hidden&&engine)finish('stop')})
+button.onclick=start
+button.disabled=false
+</script>

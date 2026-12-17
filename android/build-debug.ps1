@@ -30,8 +30,9 @@ try {
     New-Item -Type Directory -Path assets,lib\arm64-v8a -Force | Out-Null
     Get-ChildItem "$PSScriptRoot\..\knight\dist" -File | Where-Object Name -NotLike 'stockfish-19-single.*' | Copy-Item -Destination assets
     Copy-Item $net assets
+    Copy-Item "$PSScriptRoot\..\tests\thermal.html" assets
     Copy-Item "$PSScriptRoot\build\native\libknightly_*.so" lib\arm64-v8a
-    Invoke-BuildStep javac @('-encoding','UTF-8','--release','8','-classpath',$api,'-d','classes',"$PSScriptRoot\Main.java","$PSScriptRoot\NativeEngine.java","$PSScriptRoot\ReviewForegroundService.java")
+    Invoke-BuildStep javac @('-encoding','UTF-8','--release','8','-classpath',$api,'-d','classes',"$PSScriptRoot\Main.java","$PSScriptRoot\NativeEngine.java","$PSScriptRoot\EnginePolicy.java","$PSScriptRoot\ReviewForegroundService.java")
     Invoke-BuildStep jar @('cf','app.jar','-C','classes','.')
     Invoke-BuildStep "$tools\d8.bat" @('--min-api','26','--lib',$api,'app.jar')
     Invoke-BuildStep "$tools\aapt2.exe" @('compile','--dir',"$PSScriptRoot\res",'-o','res.zip')

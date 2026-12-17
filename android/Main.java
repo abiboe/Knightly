@@ -28,17 +28,19 @@ public class Main extends Activity {
  final String base="https://appassets.androidplatform.net/";
  public void onCreate(android.os.Bundle b){
  super.onCreate(b);
+ final boolean thermal=getPackageName().endsWith(".debug") && getIntent().getBooleanExtra("thermal",false);
+ final String page=thermal?"thermal.html":"index.html";
  WebView w=new WebView(this); screen=w; android.widget.FrameLayout root=new android.widget.FrameLayout(this);root.setFitsSystemWindows(true);root.addView(w);setContentView(root);
  w.getSettings().setJavaScriptEnabled(true); w.getSettings().setDomStorageEnabled(true);
  // Identify the app consistently to the public games API across WebView versions.
  w.getSettings().setUserAgentString("Knightly/2.0 (Android game review)");
- bridge=new NativeEngine(w);
+ bridge=new NativeEngine(w,thermal);
  w.addJavascriptInterface(bridge,"KnightlyNative");
  w.getSettings().setAllowFileAccess(false);
  w.getSettings().setAllowContentAccess(false);
  w.setWebViewClient(new WebViewClient(){
  public boolean shouldOverrideUrlLoading(WebView view,String url){
- if(url.startsWith(base+"index.html"))return false;
+ if(url.startsWith(base+page))return false;
  if(url.startsWith("https://"))try{startActivity(new Intent(Intent.ACTION_VIEW,Uri.parse(url)));}catch(Exception ignored){}
  return true;
  }
@@ -47,7 +49,7 @@ public class Main extends Activity {
  if(url.startsWith("https://api.chess.com/pub/")&&!req.isForMainFrame())return null;
  if(url.startsWith("https://images.chesscomfiles.com/uploads/v1/user/") && !req.isForMainFrame())return null;
  String f=req.getUrl().getLastPathSegment();
- if(url.startsWith(base)&&f!=null&&f.matches("[a-zA-Z0-9._-]+")&&(!req.isForMainFrame()||f.equals("index.html"))){
+ if(url.startsWith(base)&&f!=null&&f.matches("[a-zA-Z0-9._-]+")&&(!req.isForMainFrame()||f.equals(page))){
  String t=f.endsWith(".css")?"text/css":f.endsWith(".js")?"application/javascript":f.endsWith(".wasm")?"application/wasm":f.endsWith(".html")?"text/html":f.endsWith(".svg")?"image/svg+xml":f.endsWith(".png")?"image/png":f.endsWith(".webmanifest")?"application/manifest+json":"text/plain";
  try{return new WebResourceResponse(t,t.startsWith("image/png")||t.endsWith("wasm")?null:"UTF-8",getAssets().open(f));}catch(IOException ignored){}
  }
@@ -56,6 +58,10 @@ public class Main extends Activity {
  });
  w.setWebChromeClient(new WebChromeClient(){
  public boolean onConsoleMessage(ConsoleMessage msg){
+  if(thermal && msg.message().matches("Bench (done|stop|failed|game)( [0-9]+){0,5}")){
+   android.util.Log.i("KnightlyBench",msg.message());
+   return true;
+  }
   if(getPackageName().endsWith(".debug") && msg.message().matches("KnightlyTiming [012]( [0-9]+[.][0-9]){3}|KnightlyMotion [0-9]+ [0-9]+|KnightlyReview (visible|hidden) (running|done|failed)")){
    android.util.Log.d("KnightlyTiming",msg.message());
    return true;
@@ -68,8 +74,10 @@ public class Main extends Activity {
  }
  });
  boolean measure=getPackageName().endsWith(".debug") && getIntent().getBooleanExtra("measure",false);
- w.loadUrl(base+"index.html"+(measure?"#measure":""));
+ w.loadUrl(base+page+(measure?"#measure":""));
  }
+ protected void onResume(){super.onResume();bridge.foreground(true);}
+ protected void onPause(){bridge.foreground(false);super.onPause();}
  protected void onDestroy(){
   bridge.close();screen.removeJavascriptInterface("KnightlyNative");screen.destroy();super.onDestroy();
  }

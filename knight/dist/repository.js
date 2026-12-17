@@ -1,3 +1,4 @@
+import {Chess} from './chess.js'
 // The v1 months store and WebView origin stay intact. Preference reads use a
 // synchronous local mirror so board taps never wait for IndexedDB.
 export function createRepository(){
@@ -50,29 +51,54 @@ export function createRepository(){
  function recall(key){try{return localStorage.getItem(key)}catch{return null}}
  function backup(){return JSON.stringify({format:'knightly',version:2,preferences:snapshot()},null,2)}
  function readBackup(text){
-  if(text.length>4000000)throw Error('File too large')
+  if(text.length>4000000||new Blob([text]).size>4000000)throw Error('File too large')
   const data=JSON.parse(text)
-  if(data.format!=='knightly'||data.version!==2||!data.preferences||Array.isArray(data.preferences))throw Error('Invalid backup')
+  if(data?.format!=='knightly'||data.version!==2||!data.preferences||typeof data.preferences!=='object'||Array.isArray(data.preferences))throw Error('Invalid backup')
   const entries=Object.entries(data.preferences)
   if(!entries.length)throw Error('Empty backup')
   const username=s=>typeof s==='string'&&/^[a-z0-9_-]{1,64}$/i.test(s)
   for(const [k,v] of entries){
    if(!allowed.test(k)||typeof v!=='string')throw Error('Invalid preference')
+   if(k==='glide'&&!['0','150','280','420'].includes(v))throw Error('Invalid motion')
+   if(k==='boards'&&!['yes','no'].includes(v))throw Error('Invalid boards')
+   if((k==='sounds'||k==='bestArrow')&&!['on','off'].includes(v))throw Error('Invalid switch')
    if(k==='player'&&v&&!username(v))throw Error('Invalid profile')
    if(k==='profiles'&&!JSON.parse(v).every(username))throw Error('Invalid profiles')
    if(k.startsWith('favorites:')&&!JSON.parse(v).every(x=>typeof x==='string'))throw Error('Invalid favorites')
-   if(k.startsWith('accuracy-v1:')&&!JSON.parse(v).scores.every(x=>x===null||Number.isFinite(x)))throw Error('Invalid scores')
+   if(k.startsWith('accuracy-v1:')){
+    const {scores}=JSON.parse(v)
+    if(!Array.isArray(scores)||scores.length!==2||!scores.every(x=>x===null||(Number.isFinite(x)&&x>=0&&x<=100)))throw Error('Invalid scores')
+   }
    if((k==='knightly-practice-v1'||k.startsWith('variation:'))&&v){
     const game=JSON.parse(v)
-    if(game!==null&&(!['w','b'].includes(game.side)||!Array.isArray(game.moves)||
-       ![...game.moves,...(game.future||[])].every(x=>typeof x==='string'&&/^[a-h][1-8][a-h][1-8][nbrq]?$/.test(x))))throw Error('Invalid moves')
+    if(game===null)continue
+    if(!['w','b'].includes(game.side)||!Array.isArray(game.moves)||!Array.isArray(game.future??[]))throw Error('Invalid moves')
+    const board=k.startsWith('variation:')?new Chess(game.fen):new Chess()
+    for(const move of [...game.moves,...(game.future??[])]){
+     if(typeof move!=='string'||!/^[a-h][1-8][a-h][1-8][nbrq]?$/.test(move)||board.move(move).lan!==move)throw Error('Invalid moves')
+    }
    }
   }
-  return ()=>{
+  return async()=>{
+   const database=await db
    const old=entries.map(([k])=>[k,recall(k)])
-   try{for(const [k,v] of entries)localStorage.setItem(k,v)}
-   catch(e){for(const [k,v] of old)if(v===null)localStorage.removeItem(k);else localStorage.setItem(k,v);throw e}
-   for(const [k,v] of entries)cache(k,v,'preferences')
+   try{
+    for(const [k,v] of entries)localStorage.setItem(k,v)
+    if(database)await new Promise((resolve,reject)=>{
+     const tx=database.transaction('preferences','readwrite')
+     tx.oncomplete=()=>resolve()
+     tx.onabort=()=>reject(tx.error||Error('Restore aborted'))
+     try{
+      const store=tx.objectStore('preferences')
+      for(const [k,v] of entries)store.put(v,k)
+     }catch(e){tx.abort();reject(e)}
+    })
+   }catch(e){
+    // Release enlarged values before restoring the previous quota footprint.
+    for(const [k] of old)localStorage.removeItem(k)
+    for(const [k,v] of old)if(v!==null)localStorage.setItem(k,v)
+    throw e
+   }
   }
  }
  return {cache,remember,recall,backup,readBackup}

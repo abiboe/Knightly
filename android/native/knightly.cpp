@@ -14,6 +14,7 @@
 namespace {
 using namespace Stockfish;
 std::unique_ptr<Engine> engine;
+int configuredThreads = 0;
 std::ostringstream lines;
 std::string utf(JNIEnv* env, jstring input) {
     const char* ptr = env->GetStringUTFChars(input, nullptr);
@@ -45,16 +46,21 @@ void init(const std::string& directory) {
     engine->set_on_bestmove([](std::string_view move, std::string_view) {
         lines << "bestmove " << move;
     });
-    option("Threads", "2");
     engine->verify_network();
 }
 } // namespace
 
 extern "C" JNIEXPORT jstring JNICALL
 Java_app_knightly_av_review_NativeEngine_search(JNIEnv* env, jclass, jstring directory,
-    jstring fen, jstring moves, jint ms, jint depth, jint elo, jint multi, jboolean reset) {
+    jstring fen, jstring moves, jint ms, jint depth, jint elo, jint multi, jboolean reset, jint threads) {
     try {
         init(utf(env, directory));
+        // Java serializes searches. Rebuild the pool only at a policy transition.
+        const int target = std::clamp<int>(threads, 1, 2);
+        if (configuredThreads != target) {
+            option("Threads", std::to_string(target));
+            configuredThreads = target;
+        }
         if (reset) engine->search_clear();
         option("MultiPV", std::to_string(std::clamp<int>(multi, 1, 8)));
         const bool limited = elo >= 1320 && elo <= 3190;

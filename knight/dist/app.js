@@ -30,6 +30,9 @@ store.on('export',()=>{
  else return json
 })
 store.on('readBackup',repository.readBackup)
+store.on('moveFeedback',capture=>{
+ if(!document.hidden)window.KnightlyNative?.haptic?.(capture)
+})
 const ui=mountSettings(store)
 setupSharing(store)
 const libraryView=mountLibrary({...ui,store})

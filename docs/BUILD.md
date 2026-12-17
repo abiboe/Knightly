@@ -95,6 +95,28 @@ The memory command reports the app process. A separate WebView renderer can hold
 
 For an unparsed test open a game outside the first four history entries after restarting the app. Record both 0 and 2, then measure the top game separately on a fresh launch. A completed Stockfish review takes longer and has its own progress indicator.
 
+## Endurance and power checks
+
+Run `npm run endurance` for a local full Stockfish 19 WASM run in Chromium. It uses 20 deterministic synthetic games of 50 positions each. This validates the workload independently of Android. The standard `npm test` suite uses a mock for the long loop and runs the real single-thread engine at fixed depth for its PV checks.
+
+The Android policy test needs a JDK. Run it from the project root.
+
+```powershell
+javac --release 8 -d android/build/policy android/EnginePolicy.java tests/EnginePolicyTest.java
+java -cp android/build/policy app.knightly.av.review.EnginePolicyTest
+```
+
+For a physical test, finish any active reviews and exit Knightly. With the debug build installed, open the dedicated test screen. Start sampling in another terminal, then tap **Run 20 games** once. Keep the test visible. **Stop test** ends the run. Back exits this page. Ordinary launches use the normal library.
+
+```powershell
+adb -d shell am start -W -n app.knightly.av.review.debug/app.knightly.av.review.Main --ez thermal true
+.\tests\sample-device.ps1
+```
+
+The test resets the engine once per game and searches each position at the Quick budget through the native foreground adapter. It never loads the library or starts the review service. The device test stops on loss of foreground or severe thermal status. Each **Bench game** line reports game number, position count, milliseconds and the sum of the last reported node counts for those positions. Compare multiple runs on the same device. Position complexity affects throughput. A clock reading alone cannot establish throttling. USB power also prevents a valid estimate of unplugged drain. For battery measurements use a separate unplugged run with the same screen brightness, starting charge and workload, and compare an idle interval of equal length.
+
+For Android share checks launch with `--ez measure true`, open a synced game and tap Share. Inspect the chooser, dismiss it and run `adb -d logcat -d -s KnightlyShare:D`. Expect `complete=true link=true` for synced games with a valid URL. Repeat for a variation and local practice. Practice has no game URL. This checks the outgoing text before any receiving app processes it.
+
 ## Troubleshooting
 
 - **Missing engine or unexpected checksum** — run a clean npm install from the lockfile and prepare the engine. For Android run prepare-native.ps1 and check the two libknightly libraries and nn-1a298aa575a0.nnue. The stockfish-19-single files are for web builds only.

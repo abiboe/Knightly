@@ -208,7 +208,9 @@ async function main() {
     await page.click('#undo')
     await page.click('#forward')
     assert.equal(await page.locator('#timeline button').count(),3)
-    await page.click('#returnLine')
+    const resume=await page.locator('#resumeReview').boundingBox()
+    assert.ok(resume.height>=48&&resume.y+resume.height<=page.viewportSize().height)
+    await page.click('#resumeReview')
     assert.match(await page.innerText('#grade'),/^Try /)
     await checkPhoneWidths(page)
     await page.click('#hint')
@@ -303,6 +305,7 @@ async function main() {
     await page.click('#next')
     assert.equal(await page.evaluate(()=>window.tones),beforeCapture+4)
     assert.equal(await page.locator('#board .captured').count(), 1)
+    assert.ok(await page.locator('#board .captured svg').evaluate(el=>el.getAnimations().length===1))
     await page.waitForSelector('#board .captured', {state:'detached'})
     assert.equal(await page.locator('#board svg').count(), 31)
     assert.match(await page.innerText('#bottomTaken'),/\+1/)
@@ -317,6 +320,7 @@ async function main() {
       assert.ok(await sliding(page,target),target+' slides')
     }
     assert.ok(await sliding(page,'f1'),'rook slides alongside king')
+    assert.ok(await page.locator('[data-s="g1"] svg').evaluate(el=>el.getAnimations()[0].effect.getKeyframes().length===5))
     assert.equal(await page.locator('[data-s="g1"][data-type="wk"],[data-s="f1"][data-type="wr"]').count(), 2)
     await page.click('#prev')
     assert.equal(await page.locator('[data-s="e1"][data-type="wk"],[data-s="h1"][data-type="wr"]').count(), 2)
@@ -326,6 +330,7 @@ async function main() {
     await page.click('#paste')
     await page.click('#next')
     assert.equal(await page.locator('[data-s="a6"]').evaluate(e=>e.getAnimations().length), 0)
+    assert.equal(await page.locator('[data-s="a6"] svg').evaluate(e=>e.getAnimations().length),0)
     await page.click('#end')
     await page.waitForSelector('#board .captured', {state:'detached'})
     assert.equal(await page.locator('[data-s="d5"]').count(), 0)
@@ -487,7 +492,7 @@ async function testFirstOpen(browser,origin){
   const moves=game.moves()
   game.move(moves[(i*47)%moves.length])
  }
- const games=Array.from({length:8},(_,i)=>({uuid:'speed-'+i,pgn:'[Round "'+i+'"]\n'+game.pgn(),
+ const games=Array.from({length:8},(_,i)=>({uuid:'speed-'+i,url:'https://www.chess.com/game/live/100'+i,pgn:'[Round "'+i+'"]\n'+game.pgn(),
   white:{username:'sample',result:'win'},black:{username:'Visitor',result:'resigned'},
   time_class:'rapid',rules:'chess',end_time:1770000000-i}))
  const page=await browser.newPage({serviceWorkers:'block',viewport:{width:400,height:840}})
@@ -511,6 +516,13 @@ async function testFirstOpen(browser,origin){
   await page.waitForSelector('.piece[data-s=e4][data-type=wp]')
   await page.waitForSelector('#moves button:nth-child(1)')
   assert.equal(await page.locator('#moves button').count(),66)
+  await page.evaluate(()=>{window.KnightlyNative={shareGame:text=>window.sent=text}})
+  await page.click('#shareGame')
+  const payload=await page.evaluate(()=>{delete window.KnightlyNative;return window.sent})
+  const copy=new (require('chess.js').Chess)()
+  copy.loadPgn(payload)
+  assert.equal(copy.getHeaders().Link,games[n].url)
+  assert.deepEqual(copy.history(),game.history())
   await page.evaluate(()=>new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(()=>resolve()))))
   await page.click('#open')
  }

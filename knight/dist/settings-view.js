@@ -169,9 +169,11 @@ $('backupFile').onchange=async e=>{
  try{
   if(file.size>4000000)throw Error('Too large')
   const restore=send('readBackup',await file.text())
-  $('confirmRestore').onclick=()=>{
-   try{restore();location.reload()}
-   catch{$('restore').close();say('backupStatus','Storage is full. Your previous settings were kept.')}
+  $('confirmRestore').onclick=async()=>{
+   $('confirmRestore').disabled=true
+   try{await restore();location.reload()}
+   catch{$('restore').close();say('backupStatus','Restore failed. Your previous settings were kept.')}
+   finally{$('confirmRestore').disabled=false}
   }
   $('restore').showModal()
  }catch{say('backupStatus','Select a valid Knightly 2.0 backup under 4 MB.')}

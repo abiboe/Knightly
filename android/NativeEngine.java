@@ -2,6 +2,11 @@ package app.knightly.av.review;
 
 import android.content.Context;
 import android.content.Intent;
+import android.os.BatteryManager;
+import android.os.Build;
+import android.os.PowerManager;
+import android.os.SystemClock;
+import android.view.HapticFeedbackConstants;
 import android.util.Log;
 import android.webkit.JavascriptInterface;
 import android.webkit.WebView;
@@ -22,10 +27,47 @@ public final class NativeEngine {
  private final WebView screen;
  private final ConcurrentHashMap<String,Boolean> searches=new ConcurrentHashMap<>();
  private volatile boolean closed;
- NativeEngine(WebView view){
+ private final boolean benchmark;
+ NativeEngine(WebView view,boolean benchmark){
+  this.benchmark=benchmark;
   context=view.getContext().getApplicationContext();screen=view;
  }
- private static native String search(String directory,String fen,String moves,int ms,int depth,int elo,int multi,boolean reset);
+ private static native String search(String directory,String fen,String moves,int ms,int depth,int elo,int multi,boolean reset,int threads);
+ private static volatile NativeEngine active;
+ private static long refreshAt;
+ private static boolean charging, saver, hot;
+ private static int percent=-1, lastThreads;
+ private long lastFeedback;
+ void foreground(boolean visible){
+  if(visible)active=this;
+  else if(active==this)active=null;
+ }
+ // Accessed exclusively on the shared search executor, including service work.
+ private static int threadCount(Context context){
+  long now=SystemClock.elapsedRealtime();
+  if(now>=refreshAt){
+   refreshAt=now+2000;
+   try{
+    BatteryManager battery=context.getSystemService(BatteryManager.class);
+    PowerManager power=context.getSystemService(PowerManager.class);
+    percent=battery.getIntProperty(BatteryManager.BATTERY_PROPERTY_CAPACITY);
+    charging=battery.isCharging();
+    saver=power.isPowerSaveMode();
+    hot=Build.VERSION.SDK_INT>=29 && power.getCurrentThermalStatus()>=PowerManager.THERMAL_STATUS_MODERATE;
+   }catch(RuntimeException unavailable){percent=-1;}
+  }
+  return EnginePolicy.threads(active!=null,charging,percent,saver,hot);
+ }
+ @JavascriptInterface public void haptic(boolean capture){
+  if(closed||active!=this)return;
+  screen.post(()->{
+   long now=SystemClock.uptimeMillis();
+   if(closed||active!=this||!screen.isShown()||!screen.hasWindowFocus()||now-lastFeedback<90)return;
+   lastFeedback=now;
+   int take=Build.VERSION.SDK_INT>=30?HapticFeedbackConstants.CONFIRM:HapticFeedbackConstants.VIRTUAL_KEY;
+   screen.performHapticFeedback(capture?take:HapticFeedbackConstants.CLOCK_TICK);
+  });
+ }
  private static boolean dotProduct(){
   try(BufferedReader in=new BufferedReader(new FileReader("/proc/cpuinfo"))){
    String line;
@@ -55,7 +97,7 @@ public final class NativeEngine {
   for(byte b:digest.digest())hex.append(String.format(java.util.Locale.ROOT,"%02x",b&255));
   if(!SHA.equals(hex.toString()))throw new IOException("Network checksum failed");
   ready=true;
-  Log.i("KnightlyEngine","Stockfish 19 arm64 "+variant+" threads=2 NNUE verified");
+  Log.i("KnightlyEngine","Stockfish 19 arm64 "+variant+" NNUE verified");
  }
  static boolean validId(String id){return id!=null&&id.matches("[a-zA-Z0-9_-]{1,64}");}
  static boolean validFen(String fen){
@@ -63,7 +105,12 @@ public final class NativeEngine {
  }
  static String run(Context c,String fen,String moves,int ms,int depth,int elo,int multi,boolean reset)throws Exception{
   prepare(c);
-  String output=search(c.getFilesDir().getAbsolutePath(),fen,moves,ms,depth,elo,multi,reset);
+  int threads=threadCount(c);
+  String output=search(c.getFilesDir().getAbsolutePath(),fen,moves,ms,depth,elo,multi,reset,threads);
+  if(lastThreads!=threads){
+   lastThreads=threads;
+   Log.i("KnightlyEngine","threads="+threads);
+  }
   if(output==null||!output.contains("bestmove "))throw new IOException("Native search failed");
   return output;
  }
@@ -73,7 +120,12 @@ public final class NativeEngine {
   lane.execute(()->{
    if(!searches.containsKey(id))return;
    String response;
-   try{response=run(context,fen,moves,ms,depth,elo,multi,reset);}
+   try{
+    if(benchmark&&(active!=this||(Build.VERSION.SDK_INT>=29&&
+       context.getSystemService(PowerManager.class).getCurrentThermalStatus()>=PowerManager.THERMAL_STATUS_SEVERE))){
+     response="";
+    }else response=run(context,fen,moves,ms,depth,elo,multi,reset);
+   }
    catch(Exception|LinkageError ex){Log.e("KnightlyEngine","Engine unavailable",ex);response="";}
    final String result=response;
    if(searches.remove(id)!=null&&!closed)screen.post(()->{
@@ -111,6 +163,11 @@ public final class NativeEngine {
    Intent send=new Intent(Intent.ACTION_SEND).setType("text/plain")
      .putExtra(Intent.EXTRA_SUBJECT,"Chess game · Knightly")
      .putExtra(Intent.EXTRA_TEXT,pgn);
+   if(context.getPackageName().endsWith(".debug")&&activity.getIntent().getBooleanExtra("measure",false)){
+    String text=send.getStringExtra(Intent.EXTRA_TEXT);
+    boolean link=text.matches("(?is).*\\[(Link|Source) \"https://(www[.])?chess[.]com/game/(live|daily)/[0-9]+/?\"\\].*");
+    Log.d("KnightlyShare","complete="+pgn.equals(text)+" link="+link+" chars="+text.length());
+   }
    try{activity.startActivity(Intent.createChooser(send,"Share game"));}
    catch(android.content.ActivityNotFoundException ex){
     android.widget.Toast.makeText(activity,"No sharing app available",android.widget.Toast.LENGTH_SHORT).show();
@@ -121,5 +178,5 @@ public final class NativeEngine {
   if(json==null||json.length()>4000000||closed)return;
   screen.post(()->{if(!closed)((Main)screen.getContext()).saveBackup(json);});
  }
- void close(){closed=true;searches.clear();}
+ void close(){foreground(false);closed=true;searches.clear();}
 }

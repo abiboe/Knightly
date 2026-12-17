@@ -72,7 +72,7 @@ export function mountPractice(ui){
   $('mode').hidden=$('linePanel').hidden=!branch
   $('notation').hidden=branch
   $('restart').hidden=$('gameReview').hidden=branch
-  $('returnLine').hidden=!branch
+  $('resumeReview').hidden=$('returnLine').hidden=!branch
   $('open').hidden=branch
   document.body.classList.toggle('variation',branch)
   if(active)window.scrollTo(0,0)
@@ -84,7 +84,8 @@ export function mountPractice(ui){
   $('lineScore').hidden=$('continuation').hidden=!both
   $('both').setAttribute('aria-pressed',String(both))
   $('opponent').setAttribute('aria-pressed',String(!both))
-  say('undo',both?'‹ Back':'↶ Undo')
+  say('undo',both?'‹ Prev':'↶ Undo')
+  $('undo').setAttribute('aria-label',both?'Previous move':'Undo')
  })
  subscribe('practiceSetup',({side,level,replace})=>{
   $('side').querySelector('[value="'+(side||'w')+'"]').checked=true
@@ -102,7 +103,7 @@ export function mountPractice(ui){
  $('open').addEventListener('click',event=>{
   if(send('leavePractice'))event.stopImmediatePropagation()
  },{capture:true})
- $('returnLine').onclick=()=>$('open').click()
+ $('resumeReview').onclick=$('returnLine').onclick=()=>$('open').click()
  for(const id of ['practice','restart','both','opponent','forward','practiceFlip','retryEngine','ask','hideHint','undo','gameReview']){
   $(id).onclick=()=>send(id)
  }

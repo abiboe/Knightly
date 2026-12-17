@@ -238,6 +238,10 @@ body.variation header{position:sticky;top:0;background:#000;z-index:15}
 #returnLine{gap:5px;color:#98f6d1;background:#103c32;white-space:nowrap;font-size:14px;font-weight:650}
 #returnLine i{width:auto;height:auto;color:inherit;background:none}
 #returnLine .icon{height:18px;width:18px}
+#resumeReview{display:flex;justify-content:center;align-items:center;gap:8px;min-height:48px;background:#83edc3;color:#09291f;font-size:15px;font-weight:700;touch-action:manipulation}
+#resumeReview i{display:flex;width:auto;height:auto;background:none;color:inherit}
+#resumeReview .icon{width:20px;height:20px}
+#resumeReview[hidden]{display:none}
 body.variation #practicePanel>.controls:has(#restart){display:none}
 @media(max-width:415px){body.variation header>i{display:none}}
 @media(max-width:374px){body.review header>i{display:none}body.review header{gap:5px}body.variation header>b{display:none}body.variation #returnLine{margin-left:0;margin-right:auto}}

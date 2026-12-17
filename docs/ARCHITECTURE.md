@@ -19,7 +19,7 @@ flowchart TD
   Practice <--> Engine
   Engine --> Web["Browser · WASM"]
   Engine --> JNI["Android · Java and JNI"]
-  JNI --> Native["Stockfish 19 · two ARM64 threads"]
+  JNI --> Native["Stockfish 19 · 1–2 ARM64 threads"]
   Engine -->|Review button| Service["ReviewForegroundService"]
   Service --> Native
   Core <--> Repo["Repository · IndexedDB v2 and localStorage"]
@@ -86,7 +86,11 @@ When the public record has accuracy values, Knightly displays them. For a comple
 
 ## Practice and memory
 
-Android ships two ARM64 libraries built from the Stockfish 19 tag. The bridge picks DotProd where available and otherwise uses NEON. The network is copied from assets into private storage and checked against SHA-256 before the engine loads. A single Java executor owns the native engine, which runs two search threads. A foreground service accepts only explicit background jobs. It records results in a private file until WebView collects them. A Stop action cancels the queue after the current position. Force-stopping the app or removing the task can end unfinished work.
+Android ships two ARM64 libraries built from the Stockfish 19 tag. The bridge picks DotProd where available and otherwise uses NEON. The network is copied from assets into private storage and checked against SHA-256 before the engine loads. A single Java executor owns the native engine. A foreground service accepts only explicit background jobs. It records results in a private file until WebView collects them. A Stop action cancels the queue after the current position. Force-stopping the app or removing the task can end unfinished work.
+
+At search boundaries the executor reads the current activity state and refreshes device readings at most once every two seconds. EnginePolicy chooses two threads while visible or charging. Battery at or below 20%, an unavailable battery reading, Battery Saver, or moderate or higher Android thermal status takes priority and selects one. Background reviews on battery use one. Thermal status is available from API 29. JNI changes the worker pool only when the choice changes. Search budgets and the NNUE network stay the same.
+
+The renderer animates the child SVG so the parent can continue sliding to its square. Forward moves emit a single feedback event through the store. The Android bridge checks visibility and focus, respects system haptic settings and rate limits events. No vibration permission is required.
 
 Web builds use the single-threaded WebAssembly worker. Consecutive reviews reuse it after a new-game reset. Practice and variations pause the browser queue. Web checkpoints are written every eight positions, when hidden and on interruption.
 

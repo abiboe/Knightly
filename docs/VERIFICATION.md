@@ -1,8 +1,28 @@
 # Knightly 2.0 verification
 
-Tested on 16 December 2026. The same signing key and application ID were used for the update from 1.1. The launcher now shows **Knightly** and uses an adaptive knight icon.
+Tested on 16–17 December 2026. The same signing key and application ID were used for the update from 1.1. The launcher now shows **Knightly** and uses an adaptive knight icon.
 
 ## 2.0 architecture and performance checks
+
+### Installed build 6 · v2.0.0
+
+The signed update, clean rebuild and installed APK matched SHA-256 `61234d6c1aec6a770db1baad0d5eb7fc1d0fb462bb0cff4b8d1e9d304f12a4a4`. The clean NEON and DotProd libraries matched individually. All 34 packaged assets and native binaries were checked. The Realme retained the library and practice resume option.
+
+The foreground endurance test completed 20 synthetic games of 50 positions each using native ARM64 DotProd Stockfish 19 with two threads and the Quick budget. The game timers totaled 83.54 seconds, excluding position generation between games. The first five took 20.85 seconds and the last five 20.63 seconds. Since search time is budgeted, similar elapsed times do not prove equal computing throughput.
+
+| Observation on USB power | Result |
+| --- | --- |
+| Android thermal status | 0 in all 44 samples collected during the latter part of the run |
+| Battery temperature during sampling | 34.2 to 34.5 °C |
+| State of charge | 98% to 99% while charging |
+| CPU cluster limits before and after | 1.90, 2.61 and 2.80 GHz |
+| Lowest sampled limits during the test | 1.71, 1.92 and 1.65 GHz |
+
+The device reduced clock ceilings during the load. The readings cannot isolate the cause or establish battery drain when unplugged. The test used the native search path without starting a background service. The one-thread policy was checked by 144 Java cases across charging, visibility, power saver, thermal and capacity states. A physical low-battery run is still outstanding.
+
+The first cached game opened in 63.0 ms after the click handler began. Two 280 ms slides sampled 17 and 18 positions. Android recorded touch feedback. For a synced game Android received 2,387 characters matching the whole supplied PGN and containing a Chess.com link. The chooser was dismissed without selecting a recipient. Chromium verified exact URLs and all 66 half-moves for three synthetic games. Local tests covered the variation Source tag and practice isolation.
+
+Desktop full Stockfish WASM completed the same workload in 75.53 seconds. Three fixed positions produced repeatable legal lines at depth 9 after new-game resets. The jsdom suite checks migration from v1 with existing months and scores, v2 JSON restore, storage failure rollback, illegal move rejection, private transient key exclusion and per-profile cursors. The browser suite checks the thumb-accessible **Resume review** button, animation and reduced motion.
 
 ### Installed build 5
 

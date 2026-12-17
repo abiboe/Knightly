@@ -1,4 +1,15 @@
-export function createBoardRenderer({$,say,board,motion,pieces,symbols,orientation}){
+export function createBoardRenderer({$,say,board,motion,pieces,symbols,orientation,feedback}){
+// Animate the child only. The parent owns the reversible square-to-square slide.
+function snap(piece,ms,capture){
+ const sprite=piece.querySelector('svg')
+ if(!sprite.animate)return
+ sprite.getAnimations().forEach(animation=>animation.cancel())
+ sprite.animate([
+  {transform:'scale(1)'},{transform:'scale(1.05)',offset:.42},
+  {transform:capture?'scale(1.06,.92)':'scale(1.025,.966)',offset:.78},
+  {transform:'scale(.99,1.015)',offset:.91},{transform:'scale(1)'}
+ ],{duration:ms,easing:'linear'})
+}
 let probes=0
 function measureSlide(piece){
  if(location.hash!=='#measure'||probes++>=3)return
@@ -17,6 +28,9 @@ function place(el,s){
  el.style.transform='translate3d('+(orientation()?7-x:x)*100+'%,'+(orientation()?7-y:y)*100+'%,0)'
 }
 function paintBoard(game,m,delta,players,history){
+ const ms=Number(motion.value)
+ const animate=ms>0&&Math.abs(delta)===1&&!window.matchMedia?.('(prefers-reduced-motion: reduce)').matches
+ let landed=false
  const old=[...board.querySelectorAll('.piece:not(.captured)')],fresh=[]
  board.querySelectorAll('small,span,i,.captured').forEach(e=>e.remove())
  old.forEach(e=>e.classList.remove('moving'))
@@ -44,10 +58,10 @@ function paintBoard(game,m,delta,players,history){
   e=old.splice(k,1)[0]
   if(e.dataset.type!==t)e.querySelector('use').setAttribute('href','standard.svg#'+t)
   if(delta!==null)measureSlide(e)
-  if(delta!==null&&Number(motion.value)&&e.animate&&!matchMedia('(prefers-reduced-motion: reduce)').matches){
-   const sprite=e.querySelector('svg')
-   sprite.getAnimations().forEach(animation=>animation.cancel())
-   sprite.animate([{scale:'1'},{scale:'1.055',offset:.42},{scale:'1'}],{duration:Number(motion.value),easing:'ease-out'})
+  if(animate){
+   const main=delta===1&&s===m?.to&&e.dataset.s===m.from
+   if(main)landed=true
+   snap(e,ms,main&&m.captured)
   }
  }else{
   e=document.createElement('div');e.className='piece'
@@ -58,10 +72,15 @@ function paintBoard(game,m,delta,players,history){
  e.dataset.type=t;e.dataset.s=s;e.classList.toggle('moving',delta!==null&&k>=0);place(e,s)
  }
  old.forEach(e=>{
-  if(delta===1&&m?.captured&&e.dataset.type===(m.color==='w'?'b':'w')+m.captured){
-   e.classList.add('captured');setTimeout(()=>e.remove(),Number(motion.value)*.82)
+  if(animate&&delta===1&&m?.captured&&e.dataset.type===(m.color==='w'?'b':'w')+m.captured){
+   const sprite=e.querySelector('svg')
+   sprite.getAnimations?.().forEach(animation=>animation.cancel())
+   sprite.animate?.([{transform:'scale(1)'},{transform:'scale(.72)'}],
+    {delay:ms*.48,duration:ms*.32,easing:'ease-in',fill:'forwards'})
+   e.classList.add('captured');setTimeout(()=>e.remove(),ms*.82)
   }else e.remove()
  })
+ if(landed)feedback?.(!!m.captured)
  for(let j=0;j<2;j++){
  let id=j?'bottomP':'topP',white=!!j!==orientation()
  say(id,players[white?0:1]);$(id).classList.toggle('white',white)

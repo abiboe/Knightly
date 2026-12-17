@@ -13,6 +13,7 @@
 <button id=practiceMotion class="push picker" aria-haspopup=dialog aria-label="Piece animation speed"></button></div></article>
 <div id=practicePanel>
 <div class="row controls"><button id=ask class=primary>Best move</button><button id=undo>↶ Undo</button><button id=forward hidden>Next ›</button><button id=practiceFlip aria-label="Flip board">⇅ Flip</button></div>
+<button id=resumeReview hidden><i data-icon=back></i>Resume review</button>
 <div id=linePanel hidden>
 <div class=row><i data-icon=line></i><b>Variation</b><small id=lineRoot></small><output class=push id=lineScore aria-label="Evaluation for White"></output></div>
 <div id=timeline aria-label="Variation moves"></div>
@@ -128,7 +129,7 @@ header i{height:38px;width:38px}header .icon{width:28px;height:28px}
 #board .piece{transition:transform var(--glide,280ms) cubic-bezier(.32,.08,.26,1)}
 #board .piece.moving{will-change:transform}
 #board.firstPosition .piece{transition:none}
-#board .piece svg{display:block;width:100%;height:100%}
+#board .piece svg{display:block;width:100%;height:100%;transform-origin:center}
 #board .captured{transition:opacity calc(var(--glide,280ms)*.32) calc(var(--glide,280ms)*.48)}
 #board.instant .landing{animation:none}
 @media(max-width:420px){aside h1{font-size:20px}aside>.row{gap:6px}}

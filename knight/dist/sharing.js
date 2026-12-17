@@ -1,20 +1,25 @@
 import {Chess} from './chess.js'
 
-// Original PGNs retain tags, clocks and comments. A branch is a new game
-// with its actual moves up to the cursor and no link to the recorded finish.
+const isGameURL=value=>typeof value==='string'&&/^https:\/\/(?:www\.)?chess\.com\/game\/(?:live|daily)\/\d+\/?$/i.test(value)
+// Original games carry one canonical Link. A variation uses a separate
+// Source tag so a recipient can distinguish its moves from the recorded game.
 export function shareNotation({screen,review,practiceBoard}){
  if(screen==='review'){
   const {data,record}=review
   const link=record?.url
-  if(!/^https:\/\/(?:www\.)?chess\.com\/game\/(?:live|daily)\/\d+\/?$/i.test(link)||/^\[Link\s/im.test(data.pgn))return data.pgn
-  const separator=data.pgn.trimStart().startsWith('[')?'\n':'\n\n'
-  return '[Link "'+link+'"]'+separator+data.pgn
+  if(!isGameURL(link))return data.pgn
+  const body=data.pgn.trimStart()
+  const end=body.startsWith('[')?body.search(/\r?\n[ \t]*\r?\n/):0
+  const tags=body.slice(0,end<0?body.length:end).replace(/^\[Link\s+[^\r\n]*\][ \t]*\r?\n?/gim,'')
+  const pgn=(tags+body.slice(end<0?body.length:end)).trimStart()
+  return '[Link "'+link+'"]'+(pgn.startsWith('[')?'\n':'\n\n')+pgn
  }
  if(screen!=='practice'||!practiceBoard?.history.length)return null
  const {history,players,branch}=practiceBoard
  const game=new Chess(history[0].before)
  for(const move of history)game.move(move.lan)
  game.setHeader('Event',branch?'Knightly variation':'Knightly practice')
+ if(branch&&isGameURL(review?.record?.url))game.setHeader('Source',review.record.url)
  game.setHeader('White',players[0])
  game.setHeader('Black',players[1])
  game.setHeader('Result',game.isCheckmate()?(game.turn()==='w'?'0-1':'1-0'):game.isDraw()?'1/2-1/2':'*')

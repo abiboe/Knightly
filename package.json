@@ -1,7 +1,9 @@
 {
   "private": true,
+  "version": "2.0.0",
   "scripts": {
-    "test": "node check.cjs && node test-v2.cjs && node test-review.cjs",
+    "test": "node check.cjs && node test-v2.cjs && node tests/stockfish.cjs && node test-review.cjs",
+    "endurance": "node prepare-engine.cjs && node tests/endurance.cjs",
     "engine": "node prepare-engine.cjs",
     "pretest": "npm run engine"
   },

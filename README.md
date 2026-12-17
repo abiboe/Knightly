@@ -17,7 +17,7 @@ The screenshots use a fictional profile and local practice positions.
 1. Install a [local Android build](docs/BUILD.md) and open **Knightly**. For an offline example, expand **Offline PGN review** and paste the game below.
 2. Step to **g4**. The red arrow shows Black's mating reply. Tap **Try … instead** to see a better move for White before g4.
 3. Tap **Best move** and tap the same button again when it says **Play**. The variation starts with the recommended move. Make moves for both sides, or choose **Vs Stockfish** for automatic replies.
-4. Choose **Back to review** to return to the recorded game. **Resume variation** reopens the saved line at its starting position in review.
+4. Tap **Resume review** below the board or **Back to review** at the top. **Resume variation** reopens the saved line at its starting position in review.
 
 ```pgn
 [White "White"]
@@ -36,7 +36,7 @@ The screenshots use a fictional profile and local practice positions.
 - **Review** — Tap the blue button to analyze in the background. Queue several games and watch the progress turn into accuracy for both sides. Tap a player's name to open the board and compare moves.
 - **Practice** — Choose a side and strength before starting. Request a hint, undo your last turn or review the practice game.
 - **Variations** — Try any legal move from review. Inspect the evaluation, follow Stockfish's suggested continuation and step through your own line.
-- **On-device engine** — Full Stockfish 19 with two native search threads on Android. The browser uses a WebAssembly worker. No cloud engine or Chess.com password is required. The app has no connection to live play.
+- **On-device engine** — Full Stockfish 19 uses one or two native search threads on Android depending on battery, heat and activity. The browser uses a WebAssembly worker. No cloud engine or Chess.com password is required. The app has no connection to live play.
 
 ## Build from source
 

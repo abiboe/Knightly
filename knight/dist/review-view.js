@@ -51,7 +51,10 @@ function showError(played,reply){
  say('danger','Red arrow · '+(reply.color==='w'?'White':'Black')+' can play '+reply.san)
 }
 const pieces={p:'pawn',b:'bishop',n:'knight',r:'rook',q:'queen',k:'king'}
-const {paintBoard,arrow,highlight,gradeBadge}=createBoardRenderer({$,say,board,motion,pieces,symbols,orientation:()=>rev})
+const {paintBoard,arrow,highlight,gradeBadge}=createBoardRenderer({
+ $,say,board,motion,pieces,symbols,orientation:()=>rev,
+ feedback:capture=>{if(!timer)send('moveFeedback',capture)}
+})
 function explain(move){
  if(move.san.endsWith('#'))return 'Checkmate. The king has no escape.'
  if(move.isKingsideCastle()||move.isQueensideCastle())return 'Castling moves the king out of the center and brings the rook into play.'

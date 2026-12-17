@@ -4,11 +4,13 @@
 
 Tap **Next** to follow the recorded moves. Tap **Explain** for a comparison of the move and the engine choice. **Best** plays the recommended replacement on the board and inserts a blue, indented line under the original move. If the player already found the best move, the board shows that same move.
 
-In this view **Explain** asks Stockfish for a possible continuation. Tap a move to see its position. **Resume** returns to the original move, score and grade. **Play this line** opens a separate variation where you can try your own moves. The green **Back to review** button stays at the top while you scroll.
+In this view **Explain** asks Stockfish for a possible continuation. Tap a move to see its position. **Resume** returns to the original move, score and grade. **Play this line** opens a separate variation where you can try your own moves. **Prev** steps back one move. For a quick return to the recorded game, tap **Resume review** under the controls. **Back to review** stays available at the top while you scroll.
+
+Moving pieces settle with a small spring motion. Captured pieces shrink as they fade. On supported Android devices, a move gives a light tap and a capture gives a distinct confirmation. System haptic preferences apply. Automatic replay skips haptics. Choosing **Off** for piece animation or enabling reduced motion suppresses both effects.
 
 ## Share a game
 
-Use the share icon beside the speaker. In review it shares the original PGN, including any comments, player names and available Chess.com game link. In practice it shares the moves already played. In a variation it includes the original prefix and the moves up to the selected position. It omits any later continuation. To share the alternative instead of the original, first choose **Play this line**.
+Use the share icon beside the speaker. In review it shares the entire recorded PGN, including comments and player names. For synced games the first line carries the Chess.com URL in a **Link** tag when available. In practice it shares the moves already played. In a variation it includes the original prefix and the moves up to the selected position. The **Source** tag points to the original Chess.com game. The variation itself has no online URL. To share the alternative, first choose **Play this line**.
 
 Android opens its share sheet for you to choose an app. You can dismiss it without sending anything. Browsers with sharing support use their share sheet. Other browsers download a PGN file.
 
