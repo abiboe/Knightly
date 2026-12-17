@@ -252,8 +252,7 @@ function update(){
   buttons[i].title=l+(hist[i-1].annotation?' · PGN annotation':' · Knightly estimate')
   graded=i
  }
- const countLabels=$('gradeCounts').querySelectorAll('b')
- highlightCounts.forEach((count,index)=>{countLabels[index].textContent=done===pos.length?count:'…'})
+ renderGradeSummary()
  $('errors').disabled=!faults;say('errors',(playerColor?'My errors':faults?'Next error':'Errors')+' ('+faults+')')
  $('progress').style.width=100*done/pos.length+'%'
  say('status',done===pos.length?'Review complete · White perspective':'Stockfish 19 · '+done+' / '+pos.length+' positions')
@@ -379,9 +378,20 @@ $('explainMove').onclick=()=>{
 const highlightGrades=['Brilliant','Great move','Best move']
 let highlightCounts=[0,0,0]
 const countInputs=[...document.querySelectorAll('#countFields input')]
-subscribe('recordedGrades',counts=>{
- say('sourceTotals',counts?'Chess.com · Entered totals · '+counts[0]+' Brilliant · '+counts[1]+' Great · '+counts[2]+' Best':'')
-})
+let localGradeSource='Knightly estimates'
+function renderGradeSummary(){
+ const saved=getState().recordedGrades
+ const complete=pos && done===pos.length
+ const source=saved?'Chess.com · Saved totals':localGradeSource
+ say('gradeScope',(playerColor?'Your moves':'Both sides')+' · '+source)
+ const labels=$('gradeCounts').querySelectorAll('b')
+ labels.forEach((element,index)=>{
+  element.textContent=saved?saved[index]:complete?highlightCounts[index]:'…'
+ })
+ const [brilliant,great,best]=highlightCounts
+ say('sourceTotals',saved&&complete?localGradeSource+' · '+brilliant+' Brilliant · '+great+' Great · '+best+' Best':'')
+}
+subscribe('recordedGrades',renderGradeSummary)
 $('recordGrades').onclick=()=>{
  const counts=getState().recordedGrades
  countInputs.forEach((field,index)=>{field.value=counts?.[index]??'';field.setCustomValidity('')})
@@ -491,7 +501,8 @@ subscribe('review',({data,owner:who,record,saved,reuse})=>{
  rev=names[1].toLowerCase()===who.toLowerCase()
  playerColor=rev?'b':names[0].toLowerCase()===who.toLowerCase()?'w':null
  $('recordGrades').hidden=!record||!playerColor
- say('gradeScope',(playerColor?'Your moves':'Both sides')+' · '+(h.some(move=>move.annotation)?'PGN + Knightly':'Knightly estimates'))
+ localGradeSource=h.some(move=>move.annotation)?'PGN + Knightly':'Knightly estimates'
+ renderGradeSummary()
  const date=/^[0-9]{4}/.test(g.Date)?g.Date:''
  say('meta',[date,Math.ceil(h.length/2)+' moves',g.Result||'*'].filter(Boolean).join('  ·  '))
  if(canReuse){
