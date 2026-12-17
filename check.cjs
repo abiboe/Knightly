@@ -6,10 +6,10 @@ w.fetch=async url=>({ok:true,json:async()=>url.endsWith('archives')?{archives:['
 w.eval(['board-renderer','repository','sync','store','rules','chess-client','engine','library','history','session','practice','reviews','library-view','settings-view','comparison','sharing','practice-view','review-view','app'].map(name=>fs.readFileSync('knight/dist/'+name+'.js','utf8').replaceAll('export function','function').replace(/^import .*/gm,'')).join('\n')+`
 window.sync=historyController.sync
 window.testAccuracy=estimateAccuracy
-window.testHighlight=async(pgn,scores,ply)=>{
+window.testHighlight=async(pgn,scores,ply,choices=[])=>{
  await session.playPgn(pgn)
  const moves=store.getState().review.data.h
- const values=scores.map((cp,i)=>({cp,move:moves[i]?.lan,san:moves[i]?.san}))
+ const values=scores.map((cp,i)=>({cp,move:choices[i]??moves[i]?.lan,san:moves[i]?.san}))
  store.dispatch('analysis',{values,reset:true})
  store.dispatch('cursor',{ply,preview:false})
 }
@@ -70,7 +70,7 @@ let el=id=>w.document.getElementById(id)
  assert(!w.document.querySelector('.mark.Mistake,.mark.Blunder,.mark.Inaccuracy,.reply,.target'))
  await w.testHighlight('[SetUp "1"]\n[FEN "6k1/5ppp/8/8/8/3B4/8/6K1 w - - 0 1"]\n\n1. Bxh7+ *',[20,20],1)
  assert.equal(el('grade').textContent,'Brilliant')
- assert.deepEqual([...el('gradeCounts').querySelectorAll('b')].map(e=>e.textContent),['1','0','0'])
+ assert.deepEqual([...el('gradeCounts').querySelectorAll('b')].map(e=>e.textContent),['1','0','0','0','0','0','0','0'])
  await w.testHighlight('[SetUp "1"]\n[FEN "7k/4q3/8/4N3/8/2N5/8/K7 w - - 0 1"]\n\n1. Nd5 *',[80,75],1)
  assert.equal(el('grade').textContent,'Brilliant')
  assert.ok(el('tip').textContent.includes('knight on e5'))
@@ -91,6 +91,19 @@ let el=id=>w.document.getElementById(id)
  assert.equal(el('highlightPosition').textContent,'Best move · 1 of 4')
  el('leaveHighlights').click()
  assert.equal(el('highlightPosition').textContent,'')
+ await w.testHighlight('1. a3 a6 2. h3 h6 3. b3 *',[0,-60,50,-180,-181,-295],1,['d2d4','d7d5','d2d4','d7d5','d2d4'])
+ for(const [name,count,san] of [['Inaccuracy',1,'a3'],['Mistake',2,'a6'],['Blunder',1,'h3'],['Good move',1,'h6']]){
+  const card=el('gradeCounts').querySelector('[data-grade="'+name+'"]')
+  assert.equal(card.querySelector('b').textContent,String(count))
+  card.click()
+  assert.equal(el('moves').querySelector('.active').textContent,san)
+  assert.equal(el('grade').textContent,name)
+ }
+ el('gradeCounts').querySelector('[data-grade="Mistake"]').click()
+ el('advance').click()
+ assert.equal(el('moves').querySelector('.active').textContent,'b3')
+ el('advance').click()
+ assert.equal(el('moves').querySelector('.active').textContent,'a6')
  const [winning,empty]=w.testAccuracy([{lan:'a2a3',color:'w'}],[{cp:1000,move:'h2h3'},{cp:750}])
  assert.equal(Math.round(winning),89)
  assert.equal(empty,null)

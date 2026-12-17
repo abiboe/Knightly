@@ -250,6 +250,17 @@ body.variation #practicePanel>.controls:has(#restart){display:none}
 #board .mark.Great b{background:#2465aa}
 #dots .Brilliant{fill:#32c8bc}#dots .Great{fill:#66aaff}
 
-#gradeSummary{padding:10px;border:1px solid #344047;border-radius:12px}#gradeScope,#sourceTotals{font-size:12px}#recordGrades{font-size:12px;padding:7px}#gradeCounts,#countFields{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;margin:8px 0}#gradeCounts button{padding:7px;border-radius:7px;background:#113f39;color:#88f2dc;font-size:12px}#gradeCounts button:nth-child(2){background:#19334d;color:#a6d4ff}#gradeCounts button:nth-child(3){background:#243b26;color:#ade588}#gradeCounts b{display:block;font-size:18px}#sourceTotals:empty{display:none}#countFields input{width:100%;margin:4px 0 8px;color:inherit;background:#141a1d;border:1px solid #45615b;border-radius:8px;padding:10px}#countFields label{font-size:14px}
+#gradeSummary{padding:10px;border:1px solid #344047;border-radius:12px}#gradeScope,#sourceTotals{font-size:12px}#recordGrades{font-size:12px;padding:7px}#countFields{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;margin:8px 0}#gradeCounts button:nth-child(2){background:#19334d;color:#a6d4ff}#gradeCounts button:nth-child(3){background:#243b26;color:#ade588}#gradeCounts b{display:block;font-size:18px}#sourceTotals:empty{display:none}#countFields input{width:100%;margin:4px 0 8px;color:inherit;background:#141a1d;border:1px solid #45615b;border-radius:8px;padding:10px}#countFields label{font-size:14px}
 
-#gradeCounts button{min-height:44px;text-align:left}#gradeCounts button[aria-pressed=true]{outline:2px solid currentColor}#gradeCounts button:disabled{opacity:.65}#highlightPosition:empty{display:none}
+main>aside{min-width:0}
+#gradeCounts{display:flex;overflow-x:auto;overscroll-behavior-x:contain;scroll-snap-type:x proximity;gap:6px;padding:3px 2px 5px;margin:6px 0;scrollbar-width:thin;scrollbar-color:#506069 transparent}
+#gradeCounts button{flex:0 0 clamp(94px,28%,118px);min-height:44px;padding:7px;border-radius:7px;text-align:left;font-size:12px;white-space:nowrap;scroll-snap-align:start}
+#gradeCounts [data-grade="Brilliant"]{background:#113f39;color:#88f2dc}
+#gradeCounts [data-grade="Great move"]{background:#19334d;color:#a6d4ff}
+#gradeCounts [data-grade="Best move"]{background:#243b26;color:#ade588}
+#gradeCounts [data-grade="Inaccuracy"]{background:#443b19;color:#ffe293}
+#gradeCounts [data-grade="Mistake"]{background:#4e301c;color:#ffc28f}
+#gradeCounts [data-grade="Blunder"]{background:#4a252c;color:#ffb9bf}
+#gradeCounts [data-grade="Good move"]{background:#273e35;color:#b6dfc9}
+#gradeCounts [data-grade="Book move"]{background:#363046;color:#d7c8ee}
+#gradeCounts button[aria-pressed=true]{outline:2px solid currentColor}#gradeCounts button:disabled{opacity:.65}#highlightPosition:empty{display:none}

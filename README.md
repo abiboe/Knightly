@@ -1,8 +1,8 @@
 # Knightly 2.0
 
-[![Download APK](docs/images/download-apk.svg)](https://github.com/abiboe/Knightly/releases/download/v2.0.4/Knightly-2.0.4.apk)
+[![Download APK](docs/images/download-apk.svg)](https://github.com/abiboe/Knightly/releases/download/v2.0.5/Knightly-2.0.5.apk)
 
-Android 8.0+ · ARM64 · [Release notes](https://github.com/abiboe/Knightly/releases/tag/v2.0.4)
+Android 8.0+ · ARM64 · [Release notes](https://github.com/abiboe/Knightly/releases/tag/v2.0.5)
 
 **Review a finished chess game, try a better move, and play out the alternative against Stockfish 19.**
 
@@ -33,7 +33,7 @@ The screenshots use a fictional profile and local practice positions.
 
 ## Features
 
-- **Guided review** — Explain, compare the best alternative on the board, follow a possible continuation and resume the exact recorded move.
+- **Guided review** — Explain, compare the best alternative on the board, follow a possible continuation and resume the exact recorded move. Swipe across the move grades, then tap a grade to replay its matching moves.
 - **Sharing** — Share the recorded PGN, a practice game or your current variation using the Android or browser share sheet.
 
 - **History** — Sync completed public Chess.com games by username, save multiple profiles, filter by format, favorite games and switch between compact rows and board previews.

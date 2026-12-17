@@ -410,10 +410,10 @@ $('explainMove').onclick=()=>{
  say('reviewDetail',why)
 }
 
-const highlightGrades=['Brilliant','Great move','Best move']
-let highlightPlies=[[],[],[]],selectedGrade=null
-const countInputs=[...document.querySelectorAll('#countFields input')]
 const gradeCards=[...$('gradeCounts').querySelectorAll('button')]
+const highlightGrades=gradeCards.map(button=>button.dataset.grade)
+let highlightPlies=highlightGrades.map(()=>[]),selectedGrade=null
+const countInputs=[...document.querySelectorAll('#countFields input')]
 function stepHighlight(direction){
  const plies=highlightPlies[selectedGrade]
  if(!plies?.length)return
@@ -517,7 +517,7 @@ subscribe('opening',({first,game,owner})=>{
 subscribe('analysis',({reset,state,values,evaluated,official})=>{
  if(reset){
   armed=false;clearSelection();tipKey=''
-  highlightPlies=[[],[],[]];selectedGrade=null;graded=0;faults=0;chartDone=-1
+  highlightPlies=highlightGrades.map(()=>[]);selectedGrade=null;graded=0;faults=0;chartDone=-1
   buttons.forEach((button,i)=>{
    button.textContent=hist[i-1].san.replace(/^[KQRBN]/,p=>'♔♕♖♗♘'['KQRBN'.indexOf(p)])
    button.title='Analyzing…';button.dataset.grade='';button.dataset.mark=''
@@ -554,6 +554,7 @@ subscribe('review',({data,owner:who,record,saved,reuse})=>{
  rev=names[1].toLowerCase()===who.toLowerCase()
  playerColor=rev?'b':names[0].toLowerCase()===who.toLowerCase()?'w':null
  $('recordGrades').hidden=!record||!playerColor
+ $('gradeCounts').scrollLeft=0
  selectedGrade=null
  renderGradeSummary()
  const date=/^[0-9]{4}/.test(g.Date)?g.Date:''

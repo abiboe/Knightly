@@ -74,6 +74,6 @@ The displayed strength is a training target. Settings below 1320 are simulated. 
 
 ### Brilliant, Great and Best
 
-Knightly analyzes every played move with Stockfish and calculates a separate accuracy for each player. The cards count your moves in a synced game, or both colors in an imported game. Tap **Brilliant**, **Great** or **Best** to see the first matching move on the board. Tap the same card again or use **Next** and **Previous** to cycle through the matches. **All moves** restores ordinary replay.
+Knightly analyzes every played move with Stockfish and calculates a separate accuracy for each player. The cards count your moves in a synced game, or both colors in an imported game. Swipe the grade row horizontally to see Brilliant, Great, Best, Inaccuracy, Mistake, Blunder, Good and Book. Tap any grade with a count to see the first matching move on the board. Tap the same card again or use **Next** and **Previous** to cycle through the matches. **All moves** restores ordinary replay.
 
 Brilliant highlights a sound material offer. The detector checks legal captures and recaptures, including a piece left hanging to create a forcing threat. Great highlights a top move that preserves a significant tactical opportunity. Recognized openings get a Book badge. Entered Chess.com totals, public scores and PGN annotations can be compared with Knightly’s findings. Search time can change the result.
