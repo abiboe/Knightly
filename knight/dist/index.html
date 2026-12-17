@@ -14,6 +14,8 @@
 <div id=practicePanel>
 <div class="row controls"><button id=ask class=primary>Best move</button><button id=undo>↶ Undo</button><button id=forward hidden>Next ›</button><button id=practiceFlip aria-label="Flip board">⇅ Flip</button></div>
 <button id=resumeReview hidden><i data-icon=back></i>Resume review</button>
+<div id=mode class="row controls" hidden><button id=both>Both sides</button><button id=opponent>Vs Stockfish</button></div>
+<div class="row controls"><button id=restart>New game</button><button id=gameReview>Review game</button></div>
 <div id=linePanel hidden>
 <div class=row><i data-icon=line></i><b>Variation</b><small id=lineRoot></small><output class=push id=lineScore aria-label="Evaluation for White"></output></div>
 <div id=timeline aria-label="Variation moves"></div>
@@ -21,27 +23,27 @@
 </div>
 <section aria-live=polite><div id=feedback hidden></div><div class="row turnRow"><h2 id=turn></h2>
 <button id=hideHint hidden>Hide hint</button><button id=retryEngine hidden>Retry engine</button></div><p id=advice></p></section>
-<div id=mode class="row controls" hidden><button id=both>Both sides</button><button id=opponent>Vs Stockfish</button></div>
-<div class="row controls"><button id=restart>New game</button><button id=gameReview>Review game</button></div>
 <div id=notation></div>
 </div>
 <aside><div class=row><h1>Game review</h1><button id=motion class="push picker" value=280 aria-label="Piece animation speed" aria-haspopup=dialog></button><button id=flip>⇅ Flip</button></div><p id=meta></p>
-<section class=coach><div class=row><i data-icon=knight></i><h2 id=grade></h2><b class=push id=score></b></div><div id=best></div>
-<p id=tip></p><small id=danger hidden></small><button id=hint hidden></button>
-<small id=status></small><div id=track><div id=progress></div></div></section>
 <div class="row controls" id=guide>
 <button id=explainMove aria-pressed=false><span data-icon=bulb></span>Explain</button>
 <button id=bestLine><span data-icon=star></span>Best</button>
 <button id=advance class=primary><span data-icon=right></span>Next</button>
 <button id=resumeGame class=primary hidden><span data-icon=play></span>Resume</button>
 </div>
-<div id=reviewDetail hidden aria-live=polite></div>
-<div id=reviewOptions class=row><button id=branch>Play this line</button></div>
+<nav><button id=start title="Start">|‹</button><button id=prev title="Previous">‹</button><button class=primary id=play title="Play or pause">▶</button><button id=next title="Next">›</button><button id=end title="End">›|</button></nav>
+<div id=reviewOptions class=row><button id=hint hidden></button><button id=branch>Play this line</button></div>
 <button id=resumeLine hidden>Resume variation</button>
-<div class=row><b>Moves</b><button id=errors class=push>Next mistake</button><button aria-label="Analysis speed" id=speed class=picker value=75 aria-haspopup=dialog></button></div>
+<div class=row><button id=errors class=push>Next mistake</button><button aria-label="Analysis speed" id=speed class=picker value=75 aria-haspopup=dialog></button></div>
+<section class=coach><div class=row><i data-icon=knight></i><h2 id=grade></h2><b class=push id=score></b></div><div id=best></div>
+<p id=tip></p><small id=danger hidden></small>
+<small id=status></small><div id=track><div id=progress></div></div></section>
+<div id=reviewDetail hidden aria-live=polite></div>
+<b>Moves</b>
 <button id=evalChart aria-label="Evaluation graph. Tap a position to view it."><svg preserveAspectRatio=none viewBox="0 0 320 60"><path id=area fill="#e7efe9"/><path d="M0 30H320" stroke="#859294"/><g id=dots></g><path id=cursor stroke="#ff993d" stroke-width=2 /></svg></button>
 <div class=row id=accuracy></div>
-<div id=moves></div><nav><button id=start title="Start">|‹</button><button id=prev title="Previous">‹</button><button class=primary id=play title="Play or pause">▶</button><button id=next title="Next">›</button><button id=end title="End">›|</button></nav></aside></main>
+<div id=moves></div></aside></main>
 <footer>Local analysis · <a href="https://github.com/nmrugg/stockfish.js/tree/v19.0.2">Stockfish 19</a> (<a href=gpl.txt>GPL</a>) · <a href=chess.txt>chess.js</a> · <a href=standard.svg>Cburnett / Rfc1394 / shaack, CC BY-SA 3.0</a></footer>
 <div id=home>
 <button id=practice><i data-icon="knight"></i><span id=practiceTitle>Play Stockfish</span><i data-icon="next"></i></button>

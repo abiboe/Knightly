@@ -142,6 +142,25 @@ async function main() {
     assert.equal(await page.innerText('#grade'), 'Blunder')
     await page.click('#explainMove')
     assert.match(await page.innerText('#reviewDetail'),/instead of g4/)
+    const originalViewport=page.viewportSize()
+    for(const width of [360,1000]){
+      await page.setViewportSize({width,height:840})
+      const layout=await page.evaluate(()=>{
+        const tip=document.querySelector('#tip'),original=tip.textContent
+        const measure=()=>['#guide','aside nav','#reviewOptions','#speed'].map(selector=>{
+          const rect=document.querySelector(selector).getBoundingClientRect()
+          return [rect.top+scrollY,rect.bottom+scrollY]
+        })
+        const before=measure()
+        tip.textContent=Array(20).fill(original||'Find the better move.').join(' ')
+        const after=measure(),coach=document.querySelector('.coach').getBoundingClientRect().top+scrollY
+        tip.textContent=original
+        return {before,after,coach}
+      })
+      assert.deepEqual(layout.before,layout.after)
+      assert.ok(layout.after.every(([,bottom])=>bottom<=layout.coach))
+    }
+    await page.setViewportSize(originalViewport)
     const original=await page.innerText('#best')
     await page.click('#bestLine')
     assert.equal(await page.locator('#moves .comparisonLine button').count(),1)

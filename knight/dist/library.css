@@ -200,7 +200,7 @@ button{touch-action:manipulation}
 #stopReviews{position:fixed;bottom:15px;right:16px;z-index:10;background:#542b2e;color:#ffd3cd;box-shadow:0 4px 18px #0008}
 #dataTools{margin:20px auto;color:#bac7ca}
 #dataTools button{margin:5px 4px 0 0;color:#b3dbff;background:#193047}
-main.opening aside>.coach~*,main.opening #bestTools{visibility:hidden}
+main.opening aside>:not(.coach):not(.row:first-child),main.opening #bestTools{visibility:hidden}
 main.opening aside>.row:first-child button{visibility:hidden}
 #guide button{display:flex;align-items:center;justify-content:center;gap:6px;font-weight:650;min-height:43px}
 #guide .icon{width:17px;height:17px}
@@ -211,11 +211,7 @@ main.opening aside>.row:first-child button{visibility:hidden}
 #guide #resumeGame .icon{fill:currentColor}
 @media(max-width:780px){
  body.review aside{padding:10px}
- #guide{order:-5}
- aside .coach{order:-4}
- #reviewDetail{order:-3}
- aside nav{order:-2}
- #reviewOptions,#resumeLine{order:2}
+ aside nav{order:0}
  #evalChart,#accuracy{order:1}
 }
 #guide button:disabled{opacity:.5}
