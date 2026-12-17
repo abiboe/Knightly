@@ -25,7 +25,7 @@ flowchart TD
   Core <--> Repo["Repository · IndexedDB v2 and localStorage"]
 ```
 
-**Review** queues a game while the player keeps browsing. Stockfish evaluates one position at a time off the UI thread. The history row shows progress, then both players’ accuracy. The app uses published accuracy when available and marks local estimates with **≈**.
+**Review** queues a game while the player keeps browsing. Stockfish evaluates one position at a time off the UI thread. The history row shows progress, then both players’ accuracy. The app marks completed local estimates with **≈**.
 
 **Practice and variations** share one native engine through a serial executor on Android. Each background position yields the executor before the next search. A player can continue for either side and return to the recorded game. Each reviewed game has one saved variation, independent of the regular practice save.
 
@@ -74,6 +74,9 @@ Worker scores are converted to White's perspective. For a White move, loss in ce
 
 | Rule in priority order | Grade |
 | --- | --- |
+| Sound move offers a piece or an exchange on a playable line | Brilliant |
+| Recognized early opening with a good evaluation | Book move |
+| First choice preserves a significant swing after an opponent’s error | Great move |
 | Move equals Stockfish's first choice | Best move |
 | Loss at least 200 | Blunder |
 | Loss at least 100 | Mistake |
@@ -82,7 +85,7 @@ Worker scores are converted to White's perspective. For a White move, loss in ce
 
 The opening list is intentionally small. It is not a full theory database. Scores are search estimates, so increasing the budget can change a grade.
 
-When the public record has accuracy values, Knightly displays them. For a completed review without supplied accuracy, each first-choice move earns 100. Other moves earn `100 × exp(−max(0, loss) / 250)`. Knightly averages the values for each side separately and rounds to one decimal. A side with no moves shows a dash. This is an independent heuristic. **≈** marks it in history. A completed Deep estimate takes precedence over a Quick estimate there.
+For every completed review Knightly calculates a score for each side. It converts side-relative centipawns to an expected result with `E(x) = 1 / (1 + exp(−x / 250))`. First-choice moves earn 100. Other moves earn `100 × exp(−4 × max(0, E(before) − E(after)))`. The mean per side is rounded to one decimal. A side with no moves shows a dash. These constants define Knightly’s own estimate. Unreviewed history rows can show public scores. Completed review shows Knightly’s scores plus any supplied Chess.com figures. Cache entries carry a scoring model version, and a completed Deep score takes precedence over Quick.
 
 ## Practice and memory
 

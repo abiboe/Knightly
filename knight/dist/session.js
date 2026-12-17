@@ -60,7 +60,7 @@ export function createSession({store,repository,rules,reviews,library,recentScor
   const official=record?.accuracies&&['white','black'].some(c=>Number.isFinite(record.accuracies[c]))
   if(complete&&record)library.store(record,task.h,task.values,task.speed)
   dispatch('analysis',{reset,state:task.state,values:task.values.slice(),evaluated:task.ticket?task.evaluated:null,
-   official:complete&&official?library.score(record):null})
+   official:complete&&official?[record.accuracies.white,record.accuracies.black]:null})
  }
  function analyze(){
   const {data,record}=getState().review

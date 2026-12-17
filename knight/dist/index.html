@@ -38,7 +38,8 @@
 <div class=row><button id=errors class=push>Next mistake</button><button aria-label="Analysis speed" id=speed class=picker value=75 aria-haspopup=dialog></button></div>
 <div id=gradeSummary>
 <div class=row><b id=gradeScope>Move highlights</b><button id=recordGrades class=push hidden>Chess.com totals</button></div>
-<div id=gradeCounts aria-live=polite><span>!! Brilliant <b>—</b></span><span>! Great <b>—</b></span><span>★ Best <b>—</b></span></div>
+<div id=gradeCounts aria-label="Jump to a move highlight"><button disabled>!! Brilliant <b>—</b></button><button disabled>! Great <b>—</b></button><button disabled>★ Best <b>—</b></button></div>
+<div class=row><small id=highlightPosition aria-live=polite></small><button id=leaveHighlights class=push hidden>All moves</button></div>
 <small id=sourceTotals></small>
 </div>
 <section class=coach><div class=row><i data-icon=knight></i><h2 id=grade></h2><b class=push id=score></b></div><small id=gradeSource></small><div id=best></div>

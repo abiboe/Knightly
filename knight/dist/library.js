@@ -1,10 +1,12 @@
-// Local estimates use only completed searches. Public scores always take priority.
+// Knightly scores the loss of expected result from each player’s perspective.
 export function estimateAccuracy(moves,values){
  const scores=[[],[]]
+ const expected=cp=>1/(1+Math.exp(-cp/250))
  moves.forEach((move,i)=>{
   const side=move.color==='w'?0:1
-  const loss=Math.max(0,(values[i].cp-values[i+1].cp)*(side?-1:1))
-  scores[side].push(values[i].move===move.lan?100:100*Math.exp(-loss/250))
+  const sign=side?-1:1
+  const loss=Math.max(0,expected(sign*values[i].cp)-expected(sign*values[i+1].cp))
+  scores[side].push(values[i].move===move.lan?100:100*Math.exp(-4*loss))
  })
  return scores.map(row=>row.length?Math.round(row.reduce((a,b)=>a+b,0)*10/row.length)/10:null)
 }
@@ -16,22 +18,22 @@ export function setupLibrary({store,repository,progress}){
  function publicScore(g){
   return colors.some(c=>Number.isFinite(g.accuracies?.[c]))
  }
- function score(g){
-  if(publicScore(g))return colors.map(c=>g.accuracies[c])
-  try{return JSON.parse(recall(key(g)))?.scores}catch{return null}
+ function localScore(g){
+  try{const saved=JSON.parse(recall(key(g)));return saved?.model===2?saved.scores:null}catch{return null}
  }
+ function score(g){return localScore(g)||(publicScore(g)?colors.map(c=>g.accuracies[c]):null)}
  function saveScores(g,moves,vals,depth){
-  if(!g||publicScore(g)||moves.length+1!==vals.length)return
-  try{if(JSON.parse(recall(key(g)))?.depth>=depth)return}catch{}
+  if(!g||moves.length+1!==vals.length)return
+  try{if(localScore(g)&&JSON.parse(recall(key(g))).depth>=depth)return}catch{}
   const scores=estimateAccuracy(moves,vals)
-  remember(key(g),JSON.stringify({depth,scores}))
+  remember(key(g),JSON.stringify({model:2,depth,scores}))
   refresh(g)
  }
 
  function describe(g){
   const task=progress(g.id)
   const percent=task?.positions?Math.floor((task.evaluated??task.values.length)*100/task.positions.length):0
-  return {scores:score(g),local:!publicScore(g),status:task?.state||'',percent}
+  return {scores:score(g),local:!!localScore(g)||!publicScore(g),status:task?.state||'',percent}
  }
  function refresh(game){
   if(game)store.dispatch('accuracy',{game,...describe(game)})

@@ -141,52 +141,87 @@ function coach(a,v){
   else if(reply.san.endsWith('+'))text=other+' can give check with '+reply.san+'. Check the king’s safety before moving.'
   else text='Watch for '+reply.san+' from '+other+'. Compare the position after '+a.san+' before deciding.'
  }else if(bad)showError(played)
- if(!played.annotation&&label(idx)==='Brilliant')text='Stockfish prefers this move. The move offers material and keeps a playable position.'
- if(!played.annotation&&label(idx)==='Great move')text='You found Stockfish’s top move after the opponent gave up a significant advantage or allowed one.'
+ if(label(idx)==='Brilliant'){
+  const offer=offeredPiece(played)
+  text='The '+pieces[offer.type]+' on '+offer.square+' can be taken for a material gain, and Stockfish still evaluates the played line as playable.'
+ }
+ if(label(idx)==='Great move')text='You found Stockfish’s top move after the opponent gave up a significant advantage or allowed one.'
  say('tip',text)
 }
 function gradeMove(best,played,loss){
  return best===played?'Best move':loss>=200?'Blunder':loss>=100?'Mistake':loss>=50?'Inaccuracy':'Good move'
 }
-// Test a legal capture of the moved piece and the immediate recapture.
+// Measure material the opponent can actually win in a capture sequence.
+const pieceValue={p:1,n:3,b:3,r:5,q:9,k:0}
 const sacrificeCache=new WeakMap()
-function offersMaterial(move){
- if(!'nbrq'.includes(move.piece)||move.promotion)return false
+function exchangeGain(board,square,depth=0){
+ const victim=board.get(square)
+ if(!victim||victim.type==='k'||victim.color===board.turn()||depth===6)return 0
+ let best=0
+ for(const from of board.attackers(square,board.turn())){
+  for(const capture of board.moves({square:from,verbose:true})){
+   if(capture.to!==square)continue
+   const gain=pieceValue[victim.type]+(capture.promotion?pieceValue[capture.promotion]-1:0)
+   best=Math.max(best,gain-exchangeGain(new Chess(capture.after),square,depth+1))
+   if(best>=pieceValue[victim.type]+8)return best
+  }
+ }
+ return best
+}
+function offeredPiece(move){
  if(sacrificeCache.has(move))return sacrificeCache.get(move)
- const value={p:1,n:3,b:3,r:5,q:9,k:0}
- const opponent=move.color==='w'?'b':'w'
- const board=new Chess(move.after)
- const invested=value[move.piece]-(value[move.captured]||0)
- const offered=invested>=2&&board.attackers(move.to,opponent).some(from=>{
-  const take=board.moves({square:from,verbose:true}).find(reply=>reply.to===move.to)
-  if(!take)return false
-  const next=new Chess(take.after)
-  const recapture=next.attackers(move.to,move.color).some(square=>
-   next.moves({square,verbose:true}).some(reply=>reply.to===move.to))
-  return invested-(recapture?value[take.promotion||take.piece]:0)>=2
- })
- sacrificeCache.set(move,offered)
- return offered
+ const after=new Chess(move.after),before=new Chess(move.before)
+ const cost=pieceValue[move.captured]||0
+ let offer=null
+ for(const piece of after.board().flat()){
+  if(!piece||piece.color!==move.color||pieceValue[piece.type]-cost<2)continue
+  const square=piece.square
+  if(!after.isAttacked(square,after.turn()))continue
+  const gain=exchangeGain(after,square)-cost
+  if(gain<2)continue
+  // A different piece can be offered by removing a defender or opening a line.
+  // Exclude material that was already equally available before the move.
+  const oldSquare=square===move.to?move.from:square
+  if(before.isAttacked(oldSquare,after.turn())){
+   const fields=move.before.split(' ')
+   fields[1]=after.turn();fields[3]='-'
+   if(exchangeGain(new Chess(fields.join(' ')),oldSquare)>=gain){
+    // The player may deliberately leave another piece hanging to gain a tempo.
+    // Require a new major-piece threat or check and a legal way to save it.
+    const threat=after.inCheck()||after.board().flat().some(target=>target&&
+     target.color===after.turn()&&'qr'.includes(target.type)&&
+     after.attackers(target.square,move.color).includes(move.to)&&
+     !before.attackers(target.square,move.color).includes(move.from))
+    if(!threat||square===move.to)continue
+    const canSave=before.moves({square:oldSquare,verbose:true}).some(escape=>
+     exchangeGain(new Chess(escape.after),escape.to)===0)
+    if(!canSave)continue
+   }
+  }
+  offer={square,type:piece.type};break
+ }
+ sacrificeCache.set(move,offer)
+ return offer
 }
 const openings=['e4 e5 Nf3 Nc6 Bc4','e4 e5 Nf3 Nc6 Bb5','e4 c5 Nf3 d6','e4 e6 d4 d5','e4 c6 d4 d5','d4 d5 c4','d4 Nf6 c4 g6','c4 e5','Nf3 d5']
 function label(i){
  if(!i)return 'Starting position'
  let a=vals[i-1],b=vals[i]
  const move=hist[i-1]
- if(move.annotation)return move.annotation
  if(!a||!b)return 'Analyzing…'
  let loss=(a.cp-b.cp)*(i%2?1:-1)
  const grade=gradeMove(a.move,hist[i-1].lan,loss)
- if(grade==='Best move'){
-  const sign=move.color==='w'?1:-1
-  const before=sign*a.cp,after=sign*b.cp
-  if(before<300&&after>=-50&&loss<=45&&offersMaterial(move))return 'Brilliant'
-  const earlier=vals[i-2]
-  if(earlier&&before-sign*earlier.cp>=150&&before>=-50&&sign*earlier.cp<150&&loss<=45)return 'Great move'
- }
- if(grade==='Good move'&&i<=5&&pos[0].startsWith('rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w')){
+ const sign=move.color==='w'?1:-1
+ const before=sign*a.cp,after=sign*b.cp
+ const sound=grade==='Best move'||(Math.abs(before)<500&&loss<=35)
+ if(sound&&after>=-50&&offeredPiece(move))return 'Brilliant'
+ if((grade==='Best move'||grade==='Good move')&&i<=5&&pos[0].startsWith('rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w')){
   const prefix=hist.slice(0,i).map(m=>m.san).join(' ')
   if(openings.some(line=>(line+' ').startsWith(prefix+' ')))return 'Book move'
+ }
+ if(grade==='Best move'){
+  const earlier=vals[i-2]
+  if(earlier&&before-sign*earlier.cp>=150&&before>=-50&&sign*earlier.cp<150&&loss<=45)return 'Great move'
  }
  return grade
 }
@@ -217,12 +252,12 @@ $('evalChart').onclick=e=>{
  if(e.detail)go(Math.round(hist.length*(e.clientX-box.left)/box.width))
  else $('errors').click()
 }
-$('advance').onclick=()=>go(idx+1)
+$('advance').onclick=()=>selectedGrade===null?go(idx+1):stepHighlight(1)
 function update(){
  guideButtons(comparing())
  let a=vals[idx-1],v=vals[idx]
  if(preview)v=a
- say('gradeSource',preview||armed||!idx?'':hist[idx-1]?.annotation?'PGN annotation':a&&v?'Knightly estimate':'')
+ say('gradeSource',preview||armed||!idx?'':a&&v?'Knightly estimate'+(hist[idx-1]?.annotation?' · PGN: '+hist[idx-1].annotation:''):'')
  if(!preview)say('grade',label(idx))
  say('score',v?v.mate||((v.cp>0?'+':'')+(v.cp/100).toFixed(2)):'…')
  $('fill').style.height=(50+48*Math.tanh((v?.cp||0)/500))+'%'
@@ -235,7 +270,7 @@ function update(){
   say('best',pieces[move.piece]+' · '+move.from+' → '+move.to)
   say('tip','Tap Play '+move.san+' to explore a variation. '+explain(move))
  }
- $('advance').disabled=idx===hist.length
+ $('advance').disabled=selectedGrade===null&&idx===hist.length
  $('branch').disabled=!v?.move
  const ply=preview?idx-1:idx
  $('resumeLine').hidden=!(savedLine?.ply===ply&&savedLine.fen===pos[ply])
@@ -246,10 +281,10 @@ function update(){
   const l=label(i)
   if(marks[l]&&(!playerColor||playerColor===hist[i-1].color))faults++
   const slot=highlightGrades.indexOf(l)
-  if(slot>=0&&(!playerColor||hist[i-1].color===playerColor))highlightCounts[slot]++
+  if(slot>=0&&(!playerColor||hist[i-1].color===playerColor))highlightPlies[slot].push(i)
   buttons[i].dataset.grade=l
   buttons[i].dataset.mark=symbols[l]||''
-  buttons[i].title=l+(hist[i-1].annotation?' · PGN annotation':' · Knightly estimate')
+  buttons[i].title=l+' · Knightly estimate'
   graded=i
  }
  renderGradeSummary()
@@ -376,20 +411,38 @@ $('explainMove').onclick=()=>{
 }
 
 const highlightGrades=['Brilliant','Great move','Best move']
-let highlightCounts=[0,0,0]
+let highlightPlies=[[],[],[]],selectedGrade=null
 const countInputs=[...document.querySelectorAll('#countFields input')]
-let localGradeSource='Knightly estimates'
+const gradeCards=[...$('gradeCounts').querySelectorAll('button')]
+function stepHighlight(direction){
+ const plies=highlightPlies[selectedGrade]
+ if(!plies?.length)return
+ const n=plies.indexOf(idx)
+ const target=n<0?(direction>0?0:plies.length-1):(n+direction+plies.length)%plies.length
+ stop();draw(plies[target]);window.scrollTo(0,0)
+}
+gradeCards.forEach((button,slot)=>button.onclick=()=>{
+ if(!highlightPlies[slot].length)return
+ if(selectedGrade===slot){stepHighlight(1);return}
+ selectedGrade=slot;stop();draw(highlightPlies[slot][0]);window.scrollTo(0,0)
+})
+$('leaveHighlights').onclick=()=>{selectedGrade=null;update()}
 function renderGradeSummary(){
- const saved=getState().recordedGrades
- const complete=pos && done===pos.length
- const source=saved?'Chess.com · Saved totals':localGradeSource
- say('gradeScope',(playerColor?'Your moves':'Both sides')+' · '+source)
- const labels=$('gradeCounts').querySelectorAll('b')
- labels.forEach((element,index)=>{
-  element.textContent=saved?saved[index]:complete?highlightCounts[index]:'…'
+ const complete=pos&&done===pos.length
+ say('gradeScope',(playerColor?'Your moves':'Both sides')+' · Knightly analysis')
+ gradeCards.forEach((button,slot)=>{
+  const count=highlightPlies[slot].length
+  button.querySelector('b').textContent=complete?count:'…'
+  button.disabled=!count||!complete
+  button.setAttribute('aria-pressed',String(selectedGrade===slot))
  })
- const [brilliant,great,best]=highlightCounts
- say('sourceTotals',saved&&complete?localGradeSource+' · '+brilliant+' Brilliant · '+great+' Great · '+best+' Best':'')
+ const saved=getState().recordedGrades
+ say('sourceTotals',saved?'Saved Chess.com comparison · '+saved[0]+' Brilliant · '+saved[1]+' Great · '+saved[2]+' Best':'')
+ $('leaveHighlights').hidden=selectedGrade===null
+ if(selectedGrade!==null){
+  const plies=highlightPlies[selectedGrade]
+  say('highlightPosition',highlightGrades[selectedGrade]+' · '+(plies.indexOf(idx)+1)+' of '+plies.length)
+ }else say('highlightPosition','')
 }
 subscribe('recordedGrades',renderGradeSummary)
 $('recordGrades').onclick=()=>{
@@ -464,7 +517,7 @@ subscribe('opening',({first,game,owner})=>{
 subscribe('analysis',({reset,state,values,evaluated,official})=>{
  if(reset){
   armed=false;clearSelection();tipKey=''
-  highlightCounts=[0,0,0];graded=0;faults=0;chartDone=-1
+  highlightPlies=[[],[],[]];selectedGrade=null;graded=0;faults=0;chartDone=-1
   buttons.forEach((button,i)=>{
    button.textContent=hist[i-1].san.replace(/^[KQRBN]/,p=>'♔♕♖♗♘'['KQRBN'.indexOf(p)])
    button.title='Analyzing…';button.dataset.grade='';button.dataset.mark=''
@@ -481,12 +534,12 @@ subscribe('analysis',({reset,state,values,evaluated,official})=>{
   $('progress').style.width=evaluated*100/pos.length+'%'
  }
  if(done===pos.length){
-  const scores=official||estimateAccuracy(hist,vals)
-  say('accuracy',(official?'Chess.com':'Est. accuracy')+'   ♔ '+(scores[0]??'—')+'   ♚ '+(scores[1]??'—'))
+  const scores=estimateAccuracy(hist,vals)
+  say('accuracy','Knightly accuracy'+'   ♔ '+(scores[0]??'—')+'   ♚ '+(scores[1]??'—')+(official?' · Chess.com '+official.map(n=>n??'—').join(' / '):''))
  }else say('accuracy','')
 })
 function stop(){clearInterval(timer);timer=null;say('play','▶')}
-function go(i){stop();draw(Math.min(hist.length,Math.max(0,i)))}
+function go(i){selectedGrade=null;stop();draw(Math.min(hist.length,Math.max(0,i)))}
 
 subscribe('review',({data,owner:who,record,saved,reuse})=>{
  const {h,g,positions}=data
@@ -501,7 +554,7 @@ subscribe('review',({data,owner:who,record,saved,reuse})=>{
  rev=names[1].toLowerCase()===who.toLowerCase()
  playerColor=rev?'b':names[0].toLowerCase()===who.toLowerCase()?'w':null
  $('recordGrades').hidden=!record||!playerColor
- localGradeSource=h.some(move=>move.annotation)?'PGN + Knightly':'Knightly estimates'
+ selectedGrade=null
  renderGradeSummary()
  const date=/^[0-9]{4}/.test(g.Date)?g.Date:''
  say('meta',[date,Math.ceil(h.length/2)+' moves',g.Result||'*'].filter(Boolean).join('  ·  '))
@@ -529,9 +582,9 @@ $('speed').onchange=()=>{
 }
 $('flip').onclick=()=>dispatch('cursor',cursor=>({...cursor,flipped:!cursor.flipped}))
 $('hint').onclick=()=>{stop();draw(idx,!preview);window.scrollTo(0,0)}
-$('play').onclick=()=>{if(timer)return stop();if(preview)draw(idx);if(idx===hist.length)go(0);say('play','Ⅱ');timer=setInterval(()=>{draw(idx+1);if(idx===hist.length)stop()},1050)}
+$('play').onclick=()=>{selectedGrade=null;if(timer)return stop();if(preview)draw(idx);if(idx===hist.length)go(0);say('play','Ⅱ');timer=setInterval(()=>{draw(idx+1);if(idx===hist.length)stop()},1050)}
 $('errors').onclick=()=>{for(let j=1;j<=hist.length;j++){let i=(idx+j-1)%hist.length+1;if((!playerColor||hist[i-1].color===playerColor)&&marks[label(i)])return go(i)}}
-for(let [id,f] of Object.entries({start:()=>0,end:()=>hist.length,next:()=>idx+1,prev:()=>idx-1}))$(id).onclick=()=>go(f())
+for(let [id,f] of Object.entries({start:()=>0,end:()=>hist.length,next:()=>idx+1,prev:()=>idx-1}))$(id).onclick=()=>selectedGrade!==null&&(id==='prev'||id==='next')?stepHighlight(id==='prev'?-1:1):go(f())
 document.onkeydown=e=>{if(!main.inert&&!document.querySelector('dialog[open]')&&document.body.classList.contains('review')&&!document.body.classList.contains('practice')&&['ArrowLeft','ArrowRight'].includes(e.key))go(idx+(e.key==='ArrowLeft'?-1:1))}
 
 $('open').onclick=()=>send('closeReview')
