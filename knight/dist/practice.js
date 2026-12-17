@@ -52,7 +52,7 @@ export function setupPractice(ui){
     if(job.best!==played.lan){gradeSearch(played.after);return}
    }
    // Engine scores use the side to move, which changes after the move.
-   feedback={played,grade:ui.gradeMove(job.best,played.lan,job.before+job.score),
+   feedback={played,grade:ui.gradeMove(job.best,played.lan,job.before,-job.score),
     detail:job.best===played.lan?'':'Best was '+new Chess(played.before).move(job.best).san}
    showGrade();persist()
   }
@@ -243,7 +243,7 @@ export function setupPractice(ui){
   const played=moves.at(exploring()||lastMove()?.color===side?-1:-2)
   const prior=saved.feedback
   if(played&&(exploring()||played.color===side)&&played.lan===prior?.lan&&
-     ['Best move','Good move','Inaccuracy','Mistake','Blunder'].includes(prior.grade)){
+     ['Best move','Excellent move','Good move','Inaccuracy','Mistake','Blunder'].includes(prior.grade)){
    feedback={played,grade:prior.grade,detail:prior.detail}
   }
 

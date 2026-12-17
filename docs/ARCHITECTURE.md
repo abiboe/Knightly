@@ -78,10 +78,10 @@ Worker scores are converted to White's perspective. For a White move, loss in ce
 | Recognized early opening with a good evaluation | Book move |
 | First choice preserves a significant swing after an opponent’s error | Great move |
 | Move equals Stockfish's first choice | Best move |
-| Loss at least 200 | Blunder |
-| Loss at least 100 | Mistake |
-| Loss at least 50 | Inaccuracy |
-| Otherwise | Good move, or Book move for a recognized short opening prefix |
+| Opponent’s move raised expected result by at least 0.10 from below 0.70 to at least 0.70, then the player gave it back to 0.60 or less | Miss |
+| Expected result lost at least 0.20, 0.10 or 0.05 | Blunder, Mistake or Inaccuracy respectively |
+| Alternative loses at most 0.02 expected result | Excellent move |
+| Remaining alternative | Good move |
 
 The opening list is intentionally small. It is not a full theory database. Scores are search estimates, so increasing the budget can change a grade.
 

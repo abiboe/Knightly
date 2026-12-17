@@ -264,3 +264,12 @@ main>aside{min-width:0}
 #gradeCounts [data-grade="Good move"]{background:#273e35;color:#b6dfc9}
 #gradeCounts [data-grade="Book move"]{background:#363046;color:#d7c8ee}
 #gradeCounts button[aria-pressed=true]{outline:2px solid currentColor}#gradeCounts button:disabled{opacity:.65}#highlightPosition:empty{display:none}
+
+button,[role="button"],a,summary,label,select{-webkit-tap-highlight-color:transparent}
+button:active:not(:disabled){filter:brightness(.88)}
+#gradeCounts [data-grade="Excellent move"]{background:#264337;color:#abedbe}
+#gradeCounts [data-grade="Miss"]{background:#482841;color:#ffb8df}
+#moves [data-grade="Excellent move"],#board .mark.Excellent{--grade:#317a53}
+#moves [data-grade="Miss"],#board .mark.Miss{--grade:#a13d76}
+#board .mark.Excellent b,#board .mark.Miss b{background:var(--grade);color:white}
+#dots .Miss{fill:#e78cb7}

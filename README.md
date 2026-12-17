@@ -1,8 +1,8 @@
 # Knightly 2.0
 
-[![Download APK](docs/images/download-apk.svg)](https://github.com/abiboe/Knightly/releases/download/v2.0.5/Knightly-2.0.5.apk)
+[![Download APK](docs/images/download-apk.svg)](https://github.com/abiboe/Knightly/releases/download/v2.0.6/Knightly-2.0.6.apk)
 
-Android 8.0+ · ARM64 · [Release notes](https://github.com/abiboe/Knightly/releases/tag/v2.0.5)
+Android 8.0+ · ARM64 · [Release notes](https://github.com/abiboe/Knightly/releases/tag/v2.0.6)
 
 **Review a finished chess game, try a better move, and play out the alternative against Stockfish 19.**
 

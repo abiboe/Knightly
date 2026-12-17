@@ -42,6 +42,8 @@ The evaluation is always from White's perspective. Positive numbers favor White 
 | Mark | Meaning |
 | --- | --- |
 | ★ | First engine choice |
+| ◆ | Excellent, close to the engine’s first choice |
+| × | Missed a winning chance offered on the previous move |
 | ✓ | Good move under the current search |
 | ▤ | Matches a short built-in opening line |
 | ?! | Inaccuracy |
@@ -74,6 +76,6 @@ The displayed strength is a training target. Settings below 1320 are simulated. 
 
 ### Brilliant, Great and Best
 
-Knightly analyzes every played move with Stockfish and calculates a separate accuracy for each player. The cards count your moves in a synced game, or both colors in an imported game. Swipe the grade row horizontally to see Brilliant, Great, Best, Inaccuracy, Mistake, Blunder, Good and Book. Tap any grade with a count to see the first matching move on the board. Tap the same card again or use **Next** and **Previous** to cycle through the matches. **All moves** restores ordinary replay.
+Knightly analyzes every played move with Stockfish and calculates a separate accuracy for each player. The cards count your moves in a synced game, or both colors in an imported game. Swipe the grade row horizontally to see Brilliant, Great, Best, Excellent, Miss, Inaccuracy, Mistake, Blunder, Good and Book. Grades found in the game appear first. Tap any grade with a count to see the first matching move on the board. Tap the same card again or use **Next** and **Previous** to cycle through the matches. **All moves** restores ordinary replay.
 
 Brilliant highlights a sound material offer. The detector checks legal captures and recaptures, including a piece left hanging to create a forcing threat. Great highlights a top move that preserves a significant tactical opportunity. Recognized openings get a Book badge. Entered Chess.com totals, public scores and PGN annotations can be compared with Knightly’s findings. Search time can change the result.

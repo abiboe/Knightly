@@ -1,11 +1,12 @@
 // Knightly scores the loss of expected result from each player’s perspective.
+export function expectedResult(cp){return 1/(1+Math.exp(-cp/250))}
+
 export function estimateAccuracy(moves,values){
  const scores=[[],[]]
- const expected=cp=>1/(1+Math.exp(-cp/250))
  moves.forEach((move,i)=>{
   const side=move.color==='w'?0:1
   const sign=side?-1:1
-  const loss=Math.max(0,expected(sign*values[i].cp)-expected(sign*values[i+1].cp))
+  const loss=Math.max(0,expectedResult(sign*values[i].cp)-expectedResult(sign*values[i+1].cp))
   scores[side].push(values[i].move===move.lan?100:100*Math.exp(-4*loss))
  })
  return scores.map(row=>row.length?Math.round(row.reduce((a,b)=>a+b,0)*10/row.length)/10:null)

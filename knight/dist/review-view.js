@@ -1,6 +1,6 @@
 import {Chess} from './chess.js'
 import {createBoardRenderer} from './board-renderer.js'
-import {estimateAccuracy} from './library.js'
+import {estimateAccuracy,expectedResult} from './library.js'
 
 export function mountReview({store,$,board,say,icon,playSound,motion}){
 const {send,subscribe,dispatch,getState}=store
@@ -31,8 +31,8 @@ subscribe('cursor',({ply:i,preview:showHint,flipped})=>{
  tipKey=''
  update()
 })
-const marks={Inaccuracy:'?!',Mistake:'?',Blunder:'??'}
-const symbols={...marks,Brilliant:'!!','Great move':'!','Best move':'★','Good move':'✓','Book move':'▤'}
+const marks={Inaccuracy:'?!',Mistake:'?',Blunder:'??',Miss:'×'}
+const symbols={...marks,Brilliant:'!!','Great move':'!','Best move':'★','Excellent move':'◆','Good move':'✓','Book move':'▤'}
 function showError(played,reply){
  gradeBadge(played,label(idx))
  if(!reply)return
@@ -115,7 +115,7 @@ function coach(a,v){
  tipKey=key
  board.querySelectorAll('.mark,.target,.reply,.attack,.checkline,.currentBest').forEach(el=>el.remove())
  $('danger').hidden=true
- const played=hist[idx-1],bad=['Blunder','Mistake','Inaccuracy'].includes(label(idx))
+ const played=hist[idx-1],bad=Boolean(marks[label(idx)])
  if(!preview&&played&&!bad&&symbols[label(idx)])gradeBadge(played,label(idx))
  bestNow(v,bad)
  $('grade').dataset.alert=String(!preview&&bad)
@@ -141,6 +141,8 @@ function coach(a,v){
   else if(reply.san.endsWith('+'))text=other+' can give check with '+reply.san+'. Check the king’s safety before moving.'
   else text='Watch for '+reply.san+' from '+other+'. Compare the position after '+a.san+' before deciding.'
  }else if(bad)showError(played)
+ if(label(idx)==='Miss')text='The previous move gave you a winning chance. Try '+a.san+' instead of '+played.san+' to see how to keep it.'
+ if(label(idx)==='Excellent move')text='Your move kept almost the same expected result as '+a.san+'. '+explain(played)
  if(label(idx)==='Brilliant'){
   const offer=offeredPiece(played)
   text='The '+pieces[offer.type]+' on '+offer.square+' can be taken for a material gain, and Stockfish still evaluates the played line as playable.'
@@ -148,8 +150,13 @@ function coach(a,v){
  if(label(idx)==='Great move')text='You found Stockfish’s top move after the opponent gave up a significant advantage or allowed one.'
  say('tip',text)
 }
-function gradeMove(best,played,loss){
- return best===played?'Best move':loss>=200?'Blunder':loss>=100?'Mistake':loss>=50?'Inaccuracy':'Good move'
+function gradeMove(best,played,before,after){
+ if(best===played)return 'Best move'
+ const loss=expectedResult(before)-expectedResult(after)
+ if(loss>=0.20)return 'Blunder'
+ if(loss>=0.10)return 'Mistake'
+ if(loss>=0.05)return 'Inaccuracy'
+ return loss<=0.02?'Excellent move':'Good move'
 }
 // Measure material the opponent can actually win in a capture sequence.
 const pieceValue={p:1,n:3,b:3,r:5,q:9,k:0}
@@ -209,19 +216,22 @@ function label(i){
  let a=vals[i-1],b=vals[i]
  const move=hist[i-1]
  if(!a||!b)return 'Analyzing…'
- let loss=(a.cp-b.cp)*(i%2?1:-1)
- const grade=gradeMove(a.move,hist[i-1].lan,loss)
  const sign=move.color==='w'?1:-1
  const before=sign*a.cp,after=sign*b.cp
+ const loss=before-after
+ const grade=gradeMove(a.move,move.lan,before,after)
  const sound=grade==='Best move'||(Math.abs(before)<500&&loss<=35)
  if(sound&&after>=-50&&offeredPiece(move))return 'Brilliant'
- if((grade==='Best move'||grade==='Good move')&&i<=5&&pos[0].startsWith('rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w')){
+ if((['Best move','Excellent move','Good move'].includes(grade))&&i<=5&&pos[0].startsWith('rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w')){
   const prefix=hist.slice(0,i).map(m=>m.san).join(' ')
   if(openings.some(line=>(line+' ').startsWith(prefix+' ')))return 'Book move'
  }
+ const earlier=vals[i-2]
  if(grade==='Best move'){
-  const earlier=vals[i-2]
   if(earlier&&before-sign*earlier.cp>=150&&before>=-50&&sign*earlier.cp<150&&loss<=45)return 'Great move'
+ }else if(earlier&&marks[grade]){
+  const opportunity=expectedResult(before),prior=expectedResult(sign*earlier.cp)
+  if(prior<0.70&&opportunity>=0.70&&opportunity-prior>=0.10&&expectedResult(after)<=0.60)return 'Miss'
  }
  return grade
 }
@@ -436,6 +446,9 @@ function renderGradeSummary(){
   button.disabled=!count||!complete
   button.setAttribute('aria-pressed',String(selectedGrade===slot))
  })
+ const strip=$('gradeCounts')
+ const ordered=complete?[...gradeCards].sort((a,b)=>Number(a.disabled)-Number(b.disabled)):gradeCards
+ if(ordered.some((button,i)=>strip.children[i]!==button))strip.append(...ordered)
  const saved=getState().recordedGrades
  say('sourceTotals',saved?'Saved Chess.com comparison · '+saved[0]+' Brilliant · '+saved[1]+' Great · '+saved[2]+' Best':'')
  $('leaveHighlights').hidden=selectedGrade===null
