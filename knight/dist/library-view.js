@@ -149,7 +149,7 @@ export function mountLibrary({store,$,icon,say}){
  })
  subscribe('profiles',list=>{
  const container=$('profiles')
- document.querySelector('form button').textContent=list.length?'Add profile →':'Connect profile →'
+ document.querySelector('#welcome form button').textContent=list.length?'Add profile →':'Connect profile →'
  container.hidden=!list.length
  container.textContent='Saved profiles'
  for(const name of list){
@@ -181,11 +181,11 @@ export function mountLibrary({store,$,icon,say}){
  })
  subscribe('syncStatus',({busy,message,connected})=>{
   $('welcome').hidden=connected;$('library').hidden=!connected
-  $('refresh').disabled=busy;document.querySelector('form button').disabled=busy
+  $('refresh').disabled=busy;document.querySelector('#welcome form button').disabled=busy
   say('message',message)
   if(!connected){$('search').value='';say('stats','')}
  })
- document.querySelector('form').onsubmit=e=>{e.preventDefault();send('connect',$('user').value)}
+ document.querySelector('#welcome form').onsubmit=e=>{e.preventDefault();send('connect',$('user').value)}
  $('refresh').onclick=()=>send('refresh')
  $('switch').onclick=()=>{send('switch');$('user').value='';window.scrollTo(0,0)}
  return {card}

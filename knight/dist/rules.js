@@ -5,8 +5,13 @@ export function chessRequest({type,pgn,positions,results,fen,from}){
  if(type==='legal')return new Chess(fen).moves({square:from,verbose:true})
   if(type==='parse'){
    const game=new Chess()
-   game.loadPgn(pgn.trim())
+   const annotations=[]
+   const glyphs={'!!':'Brilliant','!':'Great move','3':'Brilliant','1':'Great move'}
+   game.loadPgn(pgn.trim(),{onMoveAnnotation(suffix,nags){
+    annotations.push(glyphs[suffix]||nags.map(n=>glyphs[n]).find(Boolean))
+   }})
    const h=game.history({verbose:true})
+   h.forEach((move,index)=>{if(annotations[index])move.annotation=annotations[index]})
    if(!h.length||h[0].color!=='w')throw Error('Unsupported notation')
    return {h,g:game.getHeaders(),positions:[h[0].before,...h.map(m=>m.after)],key:h[0].before+':'+h.map(m=>m.lan).join(' ')}
   }else if(type==='validate'){

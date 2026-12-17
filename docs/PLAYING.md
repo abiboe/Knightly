@@ -71,3 +71,9 @@ Pick a side and drag the strength slider in steps of 10 before starting. **Rando
 A quick engine check grades your move as you play. Tap **Best move** once for an arrow and explanation. Tap again to play it, even while the engine is thinking. **Hide hint** cancels a pending suggestion. You can also play another legal move. **Undo** includes the reply if the opponent has already moved. **My games** leaves the ordinary practice game saved. Starting a new one replaces that save. **Review game** analyzes the moves played so far.
 
 The displayed strength is a training target. Settings below 1320 are simulated. **3200+ · Max** removes the strength limit, with two seconds for the engine to search. This is not a measured human rating. See [how the engine works](ARCHITECTURE.md).
+
+### Brilliant, Great and Best
+
+The review counts highlights for your side in a synced game and for both sides in imported games. Select a move to see its badge on the board. **Best** means Stockfish chose the played move. Knightly gives **Brilliant** to a best move that offers at least two points of material, subject to its evaluation and immediate recapture checks. **Great** marks a best move that holds a significant swing after the opponent's previous move. Search time can affect these estimates.
+
+Imported main-line PGN marks `!!` and `!` (or `$3` and `$1`) take precedence and show **PGN annotation**. For synced games, tap **Chess.com totals** to record the three counts from your Chess.com result screen for comparison. They belong to that game and profile. An aggregate count cannot identify the individual move.

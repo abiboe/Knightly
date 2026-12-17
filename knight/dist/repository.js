@@ -2,7 +2,7 @@ import {Chess} from './chess.js'
 // The v1 months store and WebView origin stay intact. Preference reads use a
 // synchronous local mirror so board taps never wait for IndexedDB.
 export function createRepository(){
- const allowed=/^(player|profiles|sounds|boards|bestArrow|glide|knightly-practice-v1|(?:variation|favorites|accuracy-v1):.+)$/
+ const allowed=/^(player|profiles|sounds|boards|bestArrow|glide|knightly-practice-v1|(?:variation|favorites|grade-totals|accuracy-v1):.+)$/
  function snapshot(){
   const prefs=Object.create(null)
   for(let i=0;i<localStorage.length;i++){
@@ -65,6 +65,10 @@ export function createRepository(){
    if(k==='player'&&v&&!username(v))throw Error('Invalid profile')
    if(k==='profiles'&&!JSON.parse(v).every(username))throw Error('Invalid profiles')
    if(k.startsWith('favorites:')&&!JSON.parse(v).every(x=>typeof x==='string'))throw Error('Invalid favorites')
+   if(k.startsWith('grade-totals:')){
+    const counts=JSON.parse(v)
+    if(!Array.isArray(counts)||counts.length!==3||!counts.every(n=>Number.isSafeInteger(n)&&n>=0))throw Error('Invalid move totals')
+   }
    if(k.startsWith('accuracy-v1:')){
     const {scores}=JSON.parse(v)
     if(!Array.isArray(scores)||scores.length!==2||!scores.every(x=>x===null||(Number.isFinite(x)&&x>=0&&x<=100)))throw Error('Invalid scores')

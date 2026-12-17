@@ -6,6 +6,14 @@ w.fetch=async url=>({ok:true,json:async()=>url.endsWith('archives')?{archives:['
 w.eval(['board-renderer','repository','sync','store','rules','chess-client','engine','library','history','session','practice','reviews','library-view','settings-view','comparison','sharing','practice-view','review-view','app'].map(name=>fs.readFileSync('knight/dist/'+name+'.js','utf8').replaceAll('export function','function').replace(/^import .*/gm,'')).join('\n')+`
 window.sync=historyController.sync
 window.testAccuracy=estimateAccuracy
+window.testHighlight=async(pgn,scores,ply)=>{
+ await session.playPgn(pgn)
+ const moves=store.getState().review.data.h
+ const values=scores.map((cp,i)=>({cp,move:moves[i]?.lan,san:moves[i]?.san}))
+ store.dispatch('analysis',{values,reset:true})
+ store.dispatch('cursor',{ply,preview:false})
+}
+window.saveCounts=values=>store.send('saveGradeTotals',values)
 window.testLibrary={...library,card:g=>libraryView.card({game:g,...library.describe(g)},false)}
 window.scoreFixture=loss=>{
  const values=[{cp:0,move:'d2d4',san:'d4'},{cp:-loss,move:'e7e5',san:'e5'}]
@@ -53,8 +61,18 @@ let el=id=>w.document.getElementById(id)
   assert(!w.document.querySelector('.mark,.reply,.target'))
   assert(w.document.querySelector('.suggestion'))
  }
+ assert.equal(w.saveCounts([1,1,7]),false)
+ assert.equal(w.saveCounts([0,0,1]),true)
+ assert.ok(el('sourceTotals').textContent.includes('1 Best'))
  w.scoreFixture(49)
  assert(!w.document.querySelector('.mark.Mistake,.mark.Blunder,.mark.Inaccuracy,.reply,.target'))
+ await w.testHighlight('[SetUp "1"]\n[FEN "6k1/5ppp/8/8/8/3B4/8/6K1 w - - 0 1"]\n\n1. Bxh7+ *',[20,20],1)
+ assert.equal(el('grade').textContent,'Brilliant')
+ assert.deepEqual([...el('gradeCounts').querySelectorAll('b')].map(e=>e.textContent),['1','0','0'])
+ await w.testHighlight('1. e4 e5 2. Nf3 *',[0,-150,25,25],3)
+ assert.equal(el('grade').textContent,'Great move')
+ assert.equal(el('gradeSource').textContent,'Knightly estimate')
+ assert.equal(el('sourceTotals').textContent,'')
  el('open').click()
  el('switch').click()
  assert.equal(w.localStorage.getItem('player'),'')

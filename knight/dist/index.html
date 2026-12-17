@@ -36,7 +36,12 @@
 <div id=reviewOptions class=row><button id=hint hidden></button><button id=branch>Play this line</button></div>
 <button id=resumeLine hidden>Resume variation</button>
 <div class=row><button id=errors class=push>Next mistake</button><button aria-label="Analysis speed" id=speed class=picker value=75 aria-haspopup=dialog></button></div>
-<section class=coach><div class=row><i data-icon=knight></i><h2 id=grade></h2><b class=push id=score></b></div><div id=best></div>
+<div id=gradeSummary>
+<div class=row><b id=gradeScope>Move highlights</b><button id=recordGrades class=push hidden>Chess.com totals</button></div>
+<div id=gradeCounts aria-live=polite><span>!! Brilliant <b>—</b></span><span>! Great <b>—</b></span><span>★ Best <b>—</b></span></div>
+<small id=sourceTotals></small>
+</div>
+<section class=coach><div class=row><i data-icon=knight></i><h2 id=grade></h2><b class=push id=score></b></div><small id=gradeSource></small><div id=best></div>
 <p id=tip></p><small id=danger hidden></small>
 <small id=status></small><div id=track><div id=progress></div></div></section>
 <div id=reviewDetail hidden aria-live=polite></div>
@@ -138,6 +143,11 @@ header i{height:38px;width:38px}header .icon{width:28px;height:28px}
 @media(max-width:350px){aside h1{font-size:17px}}
 @media(max-width:370px){#profile{padding:12px 9px}#avatar{width:46px;height:46px}#avatar .icon{width:39px;height:39px}#games button{gap:6px;padding:13px 8px}#switch .icon{display:none}header{gap:7px}#open{padding:10px}}
 </style>
+<dialog id=gradeEntry aria-labelledby=gradeEntryTitle><form id=gradeForm>
+<div class=sheetTitle><h2 id=gradeEntryTitle>Chess.com totals</h2><button type=button class=dismiss aria-label=Close data-icon=close></button></div>
+<p>Enter the counts shown in your Chess.com review.</p>
+<div id=countFields><label>Brilliant<input type=number min=0 required></label><label>Great<input type=number min=0 required></label><label>Best<input type=number min=0 required></label></div>
+<button class=primary>Save totals</button></form></dialog>
 <dialog id=options aria-labelledby=optionsTitle>
 <div class=sheetTitle><i id=optionsIcon></i><h2 id=optionsTitle></h2><button class=dismiss aria-label=Close data-icon=close></button></div>
 <div id=choices></div></dialog>

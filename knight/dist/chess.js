@@ -2913,7 +2913,7 @@ class Chess {
         }
         return nonNullHeaders;
     }
-    loadPgn(pgn, { strict = false, newlineChar = '\r?\n', } = {}) {
+    loadPgn(pgn, { strict = false, onMoveAnnotation, newlineChar = '\r?\n', } = {}) {
         // If newlineChar is not the default, replace all instances with \n
         if (newlineChar !== '\r?\n') {
             pgn = pgn.replace(new RegExp(newlineChar, 'g'), '\n');
@@ -2963,6 +2963,7 @@ class Chess {
                 else {
                     this._makeMove(move);
                     this._incPositionCount();
+                    onMoveAnnotation?.(node.suffix?.join(''), node.nag || []);
                 }
             }
             if (node.comment !== undefined) {

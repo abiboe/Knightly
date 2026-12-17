@@ -73,7 +73,20 @@ export function createSession({store,repository,rules,reviews,library,recentScor
   dispatch('screen','library')
   reviews.focus(null)
  }
+ function totalsKey(owner,record){return 'grade-totals:'+owner+':'+record.id}
+ on('saveGradeTotals',counts=>{
+  const {owner,record,data}=getState().review
+  if(!owner||!record||!Array.isArray(counts)||counts.length!==3||!counts.every(n=>Number.isInteger(n)&&n>=0))return false
+  const side=record.white.username.toLowerCase()===owner.toLowerCase()?'w':'b'
+  if(counts.reduce((n,v)=>n+v,0)>data.h.filter(move=>move.color===side).length)return false
+  if(!remember(totalsKey(owner,record),JSON.stringify(counts)))return false
+  dispatch('recordedGrades',counts)
+  return true
+ })
  function open(data,owner,record){
+  let counts=null
+  if(record&&owner){try{counts=JSON.parse(recall(totalsKey(owner,record)))}catch{}}
+  dispatch('recordedGrades',counts)
   const lineKey='variation:'+owner+':'+(record?.id||data.key)
   let saved=null
   try{saved=JSON.parse(recall(lineKey))}catch{}

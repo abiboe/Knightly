@@ -32,7 +32,7 @@ subscribe('cursor',({ply:i,preview:showHint,flipped})=>{
  update()
 })
 const marks={Inaccuracy:'?!',Mistake:'?',Blunder:'??'}
-const symbols={...marks,'Best move':'★','Good move':'✓','Book move':'▤'}
+const symbols={...marks,Brilliant:'!!','Great move':'!','Best move':'★','Good move':'✓','Book move':'▤'}
 function showError(played,reply){
  gradeBadge(played,label(idx))
  if(!reply)return
@@ -141,18 +141,49 @@ function coach(a,v){
   else if(reply.san.endsWith('+'))text=other+' can give check with '+reply.san+'. Check the king’s safety before moving.'
   else text='Watch for '+reply.san+' from '+other+'. Compare the position after '+a.san+' before deciding.'
  }else if(bad)showError(played)
+ if(!played.annotation&&label(idx)==='Brilliant')text='Stockfish prefers this move. The move offers material and keeps a playable position.'
+ if(!played.annotation&&label(idx)==='Great move')text='You found Stockfish’s top move after the opponent gave up a significant advantage or allowed one.'
  say('tip',text)
 }
 function gradeMove(best,played,loss){
  return best===played?'Best move':loss>=200?'Blunder':loss>=100?'Mistake':loss>=50?'Inaccuracy':'Good move'
 }
+// Test a legal capture of the moved piece and the immediate recapture.
+const sacrificeCache=new WeakMap()
+function offersMaterial(move){
+ if(!'nbrq'.includes(move.piece)||move.promotion)return false
+ if(sacrificeCache.has(move))return sacrificeCache.get(move)
+ const value={p:1,n:3,b:3,r:5,q:9,k:0}
+ const opponent=move.color==='w'?'b':'w'
+ const board=new Chess(move.after)
+ const invested=value[move.piece]-(value[move.captured]||0)
+ const offered=invested>=2&&board.attackers(move.to,opponent).some(from=>{
+  const take=board.moves({square:from,verbose:true}).find(reply=>reply.to===move.to)
+  if(!take)return false
+  const next=new Chess(take.after)
+  const recapture=next.attackers(move.to,move.color).some(square=>
+   next.moves({square,verbose:true}).some(reply=>reply.to===move.to))
+  return invested-(recapture?value[take.promotion||take.piece]:0)>=2
+ })
+ sacrificeCache.set(move,offered)
+ return offered
+}
 const openings=['e4 e5 Nf3 Nc6 Bc4','e4 e5 Nf3 Nc6 Bb5','e4 c5 Nf3 d6','e4 e6 d4 d5','e4 c6 d4 d5','d4 d5 c4','d4 Nf6 c4 g6','c4 e5','Nf3 d5']
 function label(i){
  if(!i)return 'Starting position'
  let a=vals[i-1],b=vals[i]
+ const move=hist[i-1]
+ if(move.annotation)return move.annotation
  if(!a||!b)return 'Analyzing…'
  let loss=(a.cp-b.cp)*(i%2?1:-1)
  const grade=gradeMove(a.move,hist[i-1].lan,loss)
+ if(grade==='Best move'){
+  const sign=move.color==='w'?1:-1
+  const before=sign*a.cp,after=sign*b.cp
+  if(before<300&&after>=-50&&loss<=45&&offersMaterial(move))return 'Brilliant'
+  const earlier=vals[i-2]
+  if(earlier&&before-sign*earlier.cp>=150&&before>=-50&&sign*earlier.cp<150&&loss<=45)return 'Great move'
+ }
  if(grade==='Good move'&&i<=5&&pos[0].startsWith('rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w')){
   const prefix=hist.slice(0,i).map(m=>m.san).join(' ')
   if(openings.some(line=>(line+' ').startsWith(prefix+' ')))return 'Book move'
@@ -172,7 +203,7 @@ function graph(){
   const y=30-26*Math.tanh(vals[i].cp/450)
   chartPath+=' L'+x(i)+' '+y
   const grade=label(i)
-  if(!marks[grade]&&grade!=='Best move')continue
+  if(!marks[grade]&&!['Best move','Brilliant','Great move'].includes(grade))continue
   const dot=document.createElementNS('http://www.w3.org/2000/svg','circle')
   dot.setAttribute('cx',x(i));dot.setAttribute('cy',y);dot.setAttribute('r',3)
   dot.setAttribute('class',grade);dots.append(dot)
@@ -191,6 +222,7 @@ function update(){
  guideButtons(comparing())
  let a=vals[idx-1],v=vals[idx]
  if(preview)v=a
+ say('gradeSource',preview||armed||!idx?'':hist[idx-1]?.annotation?'PGN annotation':a&&v?'Knightly estimate':'')
  if(!preview)say('grade',label(idx))
  say('score',v?v.mate||((v.cp>0?'+':'')+(v.cp/100).toFixed(2)):'…')
  $('fill').style.height=(50+48*Math.tanh((v?.cp||0)/500))+'%'
@@ -213,11 +245,15 @@ function update(){
  for(let i=graded+1;i<done;i++){
   const l=label(i)
   if(marks[l]&&(!playerColor||playerColor===hist[i-1].color))faults++
+  const slot=highlightGrades.indexOf(l)
+  if(slot>=0&&(!playerColor||hist[i-1].color===playerColor))highlightCounts[slot]++
   buttons[i].dataset.grade=l
   buttons[i].dataset.mark=symbols[l]||''
-  buttons[i].title=l
+  buttons[i].title=l+(hist[i-1].annotation?' · PGN annotation':' · Knightly estimate')
   graded=i
  }
+ const countLabels=$('gradeCounts').querySelectorAll('b')
+ highlightCounts.forEach((count,index)=>{countLabels[index].textContent=done===pos.length?count:'…'})
  $('errors').disabled=!faults;say('errors',(playerColor?'My errors':faults?'Next error':'Errors')+' ('+faults+')')
  $('progress').style.width=100*done/pos.length+'%'
  say('status',done===pos.length?'Review complete · White perspective':'Stockfish 19 · '+done+' / '+pos.length+' positions')
@@ -265,6 +301,7 @@ function renderComparison(state){
  guideButtons(state)
  $('danger').hidden=$('hint').hidden=$('resumeLine').hidden=$('arrows').hidden=true
  $('grade').dataset.alert='false'
+ say('gradeSource','')
  say('grade',at===0?'Best · '+move.san:'Continuation · '+move.san)
  say('best',!ply?'Starting position':first.lan===played.lan?'The game followed Stockfish’s choice.':'Played '+played.san+'  ·  Best '+first.san)
  say('tip',at?explain(move):alternativeTip(first,vals[root+1]))
@@ -339,6 +376,24 @@ $('explainMove').onclick=()=>{
  say('reviewDetail',why)
 }
 
+const highlightGrades=['Brilliant','Great move','Best move']
+let highlightCounts=[0,0,0]
+const countInputs=[...document.querySelectorAll('#countFields input')]
+subscribe('recordedGrades',counts=>{
+ say('sourceTotals',counts?'Chess.com · Entered totals · '+counts[0]+' Brilliant · '+counts[1]+' Great · '+counts[2]+' Best':'')
+})
+$('recordGrades').onclick=()=>{
+ const counts=getState().recordedGrades
+ countInputs.forEach((field,index)=>{field.value=counts?.[index]??'';field.setCustomValidity('')})
+ $('gradeEntry').showModal()
+}
+$('gradeForm').onsubmit=event=>{
+ event.preventDefault()
+ const counts=countInputs.map(field=>field.valueAsNumber)
+ if(send('saveGradeTotals',counts))$('gradeEntry').close()
+ else{countInputs[0].setCustomValidity('Check the total against your number of moves and available storage.');countInputs[0].reportValidity()}
+}
+$('gradeForm').oninput=()=>countInputs[0].setCustomValidity('')
 let graded=0,faults=0
 
 let savedLine,reviewOwner,reviewRecord
@@ -387,7 +442,7 @@ subscribe('opening',({first,game,owner})=>{
  $('bar').style.transform=rev?'rotate(180deg)':''
  $('fill').style.height='50%'
  say('bestNow','Finding best move…')
- say('grade',first.san);say('score','…')
+ say('gradeSource','');say('grade',first.san);say('score','…')
  say('best','White played '+first.san);say('tip','')
  say('meta','');say('accuracy','');say('status','Reading moves…')
  $('progress').style.width='0%'
@@ -399,7 +454,7 @@ subscribe('opening',({first,game,owner})=>{
 subscribe('analysis',({reset,state,values,evaluated,official})=>{
  if(reset){
   armed=false;clearSelection();tipKey=''
-  graded=0;faults=0;chartDone=-1
+  highlightCounts=[0,0,0];graded=0;faults=0;chartDone=-1
   buttons.forEach((button,i)=>{
    button.textContent=hist[i-1].san.replace(/^[KQRBN]/,p=>'♔♕♖♗♘'['KQRBN'.indexOf(p)])
    button.title='Analyzing…';button.dataset.grade='';button.dataset.mark=''
@@ -435,6 +490,8 @@ subscribe('review',({data,owner:who,record,saved,reuse})=>{
  const priorOrientation=rev
  rev=names[1].toLowerCase()===who.toLowerCase()
  playerColor=rev?'b':names[0].toLowerCase()===who.toLowerCase()?'w':null
+ $('recordGrades').hidden=!record||!playerColor
+ say('gradeScope',(playerColor?'Your moves':'Both sides')+' · '+(h.some(move=>move.annotation)?'PGN + Knightly':'Knightly estimates'))
  const date=/^[0-9]{4}/.test(g.Date)?g.Date:''
  say('meta',[date,Math.ceil(h.length/2)+' moves',g.Result||'*'].filter(Boolean).join('  ·  '))
  if(canReuse){
