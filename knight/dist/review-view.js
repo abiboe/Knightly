@@ -222,7 +222,7 @@ function label(i){
  const grade=gradeMove(a.move,move.lan,before,after)
  const sound=grade==='Best move'||(Math.abs(before)<500&&loss<=35)
  if(sound&&after>=-50&&offeredPiece(move))return 'Brilliant'
- if((['Best move','Excellent move','Good move'].includes(grade))&&i<=5&&pos[0].startsWith('rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w')){
+ if(['Best move','Excellent move','Good move'].includes(grade)&&i<=5&&pos[0].startsWith('rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w')){
   const prefix=hist.slice(0,i).map(m=>m.san).join(' ')
   if(openings.some(line=>(line+' ').startsWith(prefix+' ')))return 'Book move'
  }
@@ -448,7 +448,10 @@ function renderGradeSummary(){
  })
  const strip=$('gradeCounts')
  const ordered=complete?[...gradeCards].sort((a,b)=>Number(a.disabled)-Number(b.disabled)):gradeCards
- if(ordered.some((button,i)=>strip.children[i]!==button))strip.append(...ordered)
+ if(ordered.some((button,i)=>strip.children[i]!==button)){
+  strip.append(...ordered)
+  strip.scrollLeft=0
+ }
  const saved=getState().recordedGrades
  say('sourceTotals',saved?'Saved Chess.com comparison · '+saved[0]+' Brilliant · '+saved[1]+' Great · '+saved[2]+' Best':'')
  $('leaveHighlights').hidden=selectedGrade===null

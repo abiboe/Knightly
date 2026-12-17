@@ -96,6 +96,8 @@ async function main() {
     const grades=page.locator('#gradeCounts')
     assert.ok(await grades.evaluate(strip=>strip.scrollWidth>strip.clientWidth && document.documentElement.scrollWidth<=innerWidth))
     assert.equal(await page.locator('#next').evaluate(el=>getComputedStyle(el).webkitTapHighlightColor),'rgba(0, 0, 0, 0)')
+    assert.ok(await grades.evaluate(strip=>strip.scrollLeft<=1&&!strip.firstElementChild.disabled))
+    assert.equal(await grades.locator('[data-grade="Miss"]').evaluate(el=>getComputedStyle(el).backgroundColor),'rgb(72, 40, 65)')
     await grades.evaluate(strip=>strip.scrollLeft=strip.scrollWidth)
     await page.waitForFunction(()=>document.querySelector('#gradeCounts').scrollLeft>0)
     await grades.locator('[data-grade="Book move"]').click()
