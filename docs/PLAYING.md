@@ -2,6 +2,8 @@
 
 ## Follow the review
 
+When a Stockfish practice game ends, Knightly shows the result and its cause. **Review game** opens that game's moves. **Rematch** starts again with the same color and strength. **New game** opens setup. Close the popup to inspect the final board.
+
 Tap **Next** to follow the recorded moves. Tap **Explain** for a comparison of the move and the engine choice. **Best** plays the recommended replacement on the board and inserts a blue, indented line under the original move. If the player already found the best move, the board shows that same move.
 
 In this view **Explain** asks Stockfish for a possible continuation. Tap a move to see its position. **Resume** returns to the original move, score and grade. **Play this line** opens a separate variation where you can try your own moves. **Prev** steps back one move. For a quick return to the recorded game, tap **Resume review** under the controls. **Back to review** stays available at the top while you scroll.

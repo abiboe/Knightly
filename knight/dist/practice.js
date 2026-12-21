@@ -169,6 +169,15 @@ export function setupPractice(ui){
    continuation:over?'End of line':'Stockfish 19  ·  Analyzing…'})
   if(!over)think(true,grading,true)
  }
+ function resultSummary(){
+  if(game.isCheckmate()){
+   const whiteWon=game.turn()==='b'
+   return {title:game.turn()===side?'You lost':'You won',reason:'Checkmate',score:whiteWon?'1–0':'0–1'}
+  }
+  const reason=game.isStalemate()?'Stalemate':game.isInsufficientMaterial()?'Insufficient material':
+   game.isThreefoldRepetition()?'Threefold repetition':'Fifty-move rule'
+  return {title:'Draw',reason,score:'½–½'}
+ }
  function status(){
   const over=game.isGameOver(),ours=exploring()||game.turn()===side
   const color=game.turn()==='w'?'White':'Black'
@@ -176,8 +185,7 @@ export function setupPractice(ui){
   let detail=ours?'Tap a piece, then its destination, or drag it.':'Playing as '+(side==='w'?'White':'Black')+'.'
   if(over){
    title=game.isCheckmate()?(exploring()?'Checkmate · '+(color==='White'?'Black':'White')+' wins':ours?'Checkmate · You lost':'Checkmate · You won'):'Draw'
-   detail=game.isStalemate()?'Stalemate.':game.isInsufficientMaterial()?'Insufficient material.':
-    game.isThreefoldRepetition()?'Threefold repetition.':game.isDrawByFiftyMoves()?'Fifty-move rule.':
+   detail=game.isDraw()?resultSummary().reason+'.':
     branch?.standalone?'Select an earlier move to try another line.':'Review the game to see the turning points.'
   }else if(failed){
    title='Engine paused';detail='Retry to restart Stockfish from this position.'
@@ -228,7 +236,10 @@ export function setupPractice(ui){
   if((exploring()||played.color===side)&&(assisted||played.san.endsWith('#')))feedback={played,grade:'Best move'}
   persist();playSound(played);display(1)
   if(exploring()){evaluateLine(feedback?null:played);return}
-  if(game.isGameOver())stopEngine()
+  if(game.isGameOver()){
+   stopEngine()
+   if(!branch)dispatch('practiceResult',resultSummary())
+  }
   else if(!myTurn())think(false,feedback?null:played)
  }
  function start(saved,opening=false){
@@ -286,6 +297,7 @@ export function setupPractice(ui){
  })
  on('startGame',(color,level)=>start({side:color==='random'?(Math.random()<.5?'w':'b'):color,level,moves:[]}))
  on('restart',setup)
+ on('rematch',()=>{if(active()&&!branch&&game.isGameOver())start({side,level,moves:[]})})
  on('leavePractice',()=>{
   if(!active())return false
   const resume=branch?.resume

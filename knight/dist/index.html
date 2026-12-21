@@ -181,6 +181,12 @@ header i{height:38px;width:38px}header .icon{width:28px;height:28px}
 <li><a href="https://github.com/abiboe/Knightly/blob/main/knight/dist/chess.txt">chess.js license</a></li>
 <li><a href="https://github.com/abiboe/Knightly/blob/main/knight/dist/standard.svg">Chess pieces by Cburnett / Rfc1394 / shaack</a> · <a href="https://creativecommons.org/licenses/by-sa/3.0/">CC BY-SA 3.0</a></li>
 </ul></details></dialog>
+<dialog id=practiceResult aria-labelledby=resultTitle aria-describedby=resultReason>
+<div class=sheetTitle><i data-icon=knight></i><h2 id=resultTitle></h2><button class=dismiss aria-label="See final board" data-icon=close></button></div>
+<div class=resultSummary><small>White – Black</small><strong id=resultScore></strong><span id=resultReason></span></div>
+<button id=resultReview class=primary autofocus>Review game</button>
+<div class=resultActions><button id=resultRematch>Rematch</button><button id=resultNew>New game</button></div>
+</dialog>
 <dialog id=setup aria-labelledby=setupTitle>
 <div class=sheetTitle><i data-icon=knight></i><h2 id=setupTitle>Play Stockfish</h2><button class=dismiss aria-label=Close data-icon=close></button></div><p>Practice offline with optional hints.</p>
 <fieldset id=side><legend>Play as</legend><div>

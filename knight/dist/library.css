@@ -293,6 +293,10 @@ button:active:not(:disabled){filter:brightness(.88)}
 #board .mark.Excellent b,#board .mark.Miss b{background:var(--grade);color:white}
 #dots .Miss{fill:#e78cb7}
 
+#practiceResult .resultSummary{display:grid;justify-items:center;gap:4px;padding:18px 10px;background:#1a2826;border-radius:14px}
+#resultScore{font-size:36px;font-variant-numeric:tabular-nums;color:var(--m)}
+#resultReview{width:100%;min-height:44px}
+.resultActions{display:flex;gap:8px}.resultActions button{flex:1;min-height:44px}
 #setupPosition{display:flex;align-items:center;justify-content:center;gap:8px;min-height:44px;background:#332b47;color:#e1ceff}
 #setupPosition .icon{width:18px;height:18px}
 #positionEditor{width:min(710px,calc(100% - 20px));padding:16px;max-height:92vh;max-height:92dvh;overflow:hidden}

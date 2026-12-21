@@ -95,6 +95,25 @@ export function mountPractice(ui){
   say('undo',both?'‹ Prev':'↶ Undo')
   $('undo').setAttribute('aria-label',both?'Previous move':'Undo')
  })
+ const resultDialog=$('practiceResult')
+ subscribe('practiceResult',({title,reason,score})=>{
+  const finalBoard=store.getState().practiceBoard
+  function showResult(){
+   const state=store.getState()
+   if(!state.practiceScreen.active||state.practiceBoard!==finalBoard)return
+   const openDialog=document.querySelector('dialog[open]')
+   if(openDialog){
+    openDialog.addEventListener('close',showResult,{once:true})
+    return
+   }
+   say('resultTitle',title);say('resultReason',reason);say('resultScore',score)
+   resultDialog.showModal()
+  }
+  showResult()
+ })
+ for(const [id,action] of [['resultReview','gameReview'],['resultRematch','rematch'],['resultNew','restart']]){
+  $(id).onclick=()=>{resultDialog.close();send(action)}
+ }
  subscribe('practiceSetup',({side,level,replace})=>{
   $('side').querySelector('[value="'+(side||'w')+'"]').checked=true
   showStrength($('level'),'setupLevel',level??800)
