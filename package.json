@@ -1,6 +1,6 @@
 {
   "private": true,
-  "version": "2.0.7",
+  "version": "2.0.8",
   "scripts": {
     "test": "node check.cjs && node test-v2.cjs && node tests/stockfish.cjs && node test-review.cjs",
     "endurance": "node prepare-engine.cjs && node tests/endurance.cjs",

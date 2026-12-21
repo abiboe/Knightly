@@ -1,8 +1,8 @@
 # Knightly 2.0
 
-[![Download APK](docs/images/download-apk.svg)](https://github.com/abiboe/Knightly/releases/download/v2.0.7/Knightly-2.0.7.apk)
+[![Download APK](docs/images/download-apk.svg)](https://github.com/abiboe/Knightly/releases/download/v2.0.8/Knightly-2.0.8.apk)
 
-Android 8.0+ · ARM64 · [Release notes](https://github.com/abiboe/Knightly/releases/tag/v2.0.7)
+Android 8.0+ · ARM64 · [Release notes](https://github.com/abiboe/Knightly/releases/tag/v2.0.8)
 
 **Review a finished chess game, try a better move, and play out the alternative against Stockfish 19.**
 
@@ -37,7 +37,7 @@ The screenshots use a fictional profile and local practice positions.
 - **Sharing** — Share the recorded PGN, a practice game or your current variation using the Android or browser share sheet.
 
 - **History** — Sync completed public Chess.com games by username, save multiple profiles, filter by format, favorite games and switch between compact rows and board previews.
-- **Review** — Tap the blue button to analyze in the background. Queue several games and watch the progress turn into accuracy for both sides. Tap a player's name to open the board and compare moves.
+- **Review** — Tap **Review** in game history for on-device Stockfish analysis. The button shows progress and then each player’s accuracy. Tap the scores to revisit the game in Knightly.
 - **Practice** — Choose a side and strength before starting. Request a hint, undo your last turn or review the practice game.
 - **Variations** — Try any legal move from review. Inspect the evaluation, follow Stockfish's suggested continuation and step through your own line.
 - **On-device engine** — Full Stockfish 19 uses one or two native search threads on Android depending on battery, heat and activity. The browser uses a WebAssembly worker. No cloud engine or Chess.com password is required. The app has no connection to live play.

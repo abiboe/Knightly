@@ -547,6 +547,12 @@ async function testFirstOpen(browser,origin){
  await page.click('form button')
  await page.waitForSelector('.gameOpen')
  await page.waitForFunction(()=>!document.querySelector('#refresh').disabled)
+ const row=page.locator('.gameRow').nth(3)
+ for(let layout=0;layout<2;layout++){
+  assert.ok(await row.getByRole('button',{name:/Knightly Review/}).isVisible())
+  assert.equal(await row.getByRole('link',{name:/Chess\.com Review/i}).count(),0)
+  await page.click('#layout')
+ }
  // The last four rows are outside the idle parse window and have no scores.
  for(const n of [7,6,5]){
   await page.locator('.gameOpen').nth(n).click()
@@ -582,8 +588,9 @@ async function testQueue(page){
   const black={username:'guest',rating:1245,result:'resigned'}
   const games=['1. e4 c5 2. Nf3 Nc6 3. Bb5 e6 4. O-O Nge7 5. Re1 a6 6. Bf1 d5 7. exd5 exd5 8. d4 cxd4',
     '1. d4 d5 2. c4 c6 3. Nc3 Nf6 4. e3 e6 5. Nf3 Nbd7 6. Bd3 dxc4 7. Bxc4 b5 8. Bd3',
-    '1. e4 e5 2. Bc4 Nc6 3. Qh5 Nf6 4. Qxf7#'].map((pgn,i)=>({
-     pgn,uuid:'queue-test-'+i,white,black:{...black,username:['Blake','Taylor','Jamie'][i]},
+     '1. e4 e5 2. Bc4 Nc6 3. Qh5 Nf6 4. Qxf7#',
+     '1. a3 a6 2. Nc3 Nc6','1. h3 h6 2. Nf3 Nf6'].map((pgn,i)=>({
+      pgn,uuid:'queue-test-'+i,white,black:{...black,username:['Blake','Taylor','Jamie','Morgan','Alex'][i]},
      time_control:'300',time_class:'blitz',rules:'chess',end_time:1730020000-i
     }))
   const pattern='https://api.chess.com/pub/player/sample**'
@@ -619,18 +626,34 @@ async function testQueue(page){
   await page.waitForFunction(()=>document.querySelector('#status').innerText.includes(' / '))
   await page.click('#open')
   await page.waitForFunction(()=>document.querySelectorAll('.scores .percent').length===4)
-  assert.ok(await page.evaluate(()=>window.commands.includes('ucinewgame')),'Consecutive reviews reuse the engine')
   assert.equal(await page.evaluate(()=>localStorage.getItem('pending-reviews-19')),'[]')
   const before=await page.evaluate(()=>window.commands.length)
   await cells.first().click()
   assert.match(await page.innerText('#status'),/complete/)
   assert.equal(await page.evaluate(()=>window.commands.length),before)
   await page.click('#open')
-  await page.locator('.gameOpen').last().click()
+  await page.locator('.gameOpen').nth(2).click()
   await page.click('#open')
-  assert.equal(await page.locator('.scores .reviewTag').count(),1)
-  await cells.last().click()
+  assert.equal(await cells.nth(2).locator('.reviewTag').count(),1)
+  await cells.nth(2).click()
   await page.waitForFunction(()=>document.querySelectorAll('.scores .percent').length===6)
+  // Test worker handoff independently of how much work finished before the reload.
+  // Hold engine startup until both fresh games have entered the queue.
+  const offset=await page.evaluate(()=>window.commands.length)
+  let startEngine
+  const gate=new Promise(resolve=>{startEngine=resolve})
+  const workerScript='**/stockfish-19-single.js'
+  await page.route(workerScript,async route=>{await gate;await route.fallback()})
+  try{
+    await cells.nth(3).click()
+    await cells.nth(4).click()
+    await page.waitForSelector('.scores[data-state=queued]')
+  }finally{startEngine()}
+  await page.waitForFunction(()=>document.querySelectorAll('.scores .percent').length===10)
+  await page.unroute(workerScript)
+  const commands=await page.evaluate(offset=>window.commands.slice(offset),offset)
+  assert.equal(commands.filter(command=>command==='uci').length,1,'Only one engine starts for both reviews')
+  assert.equal(commands.filter(command=>command==='ucinewgame').length,1,'Consecutive reviews reuse the engine')
   await page.click('#switch')
   await page.unroute(pattern)
   console.log('Background queue, reload, immediate back, score replacement and cache reuse passed')

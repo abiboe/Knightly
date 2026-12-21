@@ -21,7 +21,7 @@ export function mountLibrary({store,$,icon,say}){
    cell.title=status==='failed'?'Retry background review':'Open review · '+label
   }else if(!scores){
    cell.append(el('span','reviewTag',g.supported?'Review':'—'))
-   cell.title=g.supported?'Review in background':'Unsupported variant'
+   cell.title=g.supported?'Knightly Review in background':'Unsupported variant'
   }else{
    cell.title=local?'Knightly estimated accuracy':'Chess.com accuracy'
    colors.forEach((color,i)=>{
