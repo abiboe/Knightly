@@ -10,7 +10,7 @@
 | Standard chess pieces | [Wikimedia Commons](https://commons.wikimedia.org/wiki/Category:SVG_chess_pieces/Standard), Cburnett and Rfc1394. Modified by shaack for [cm-chessboard](https://github.com/shaack/cm-chessboard). Source and notices in [standard.svg](knight/dist/standard.svg) | [CC BY-SA 3.0](https://creativecommons.org/licenses/by-sa/3.0/) for the piece artwork |
 | Public Chess.com data | [Published Data API](https://www.chess.com/news/view/published-data-api). Public player information and completed games fetched at runtime | Separate service. Public profile names and game records are not shipped as sample data |
 
-The Android app displays engine, library and artwork credits in its footer. The documentation images use the same piece artwork. Development dependencies and integrity hashes are listed in [package-lock.json](package-lock.json).
+Open **More options** on the home screen and choose **Credits and licenses** for the engine, library and artwork credits. The documentation images use the same piece artwork. Development dependencies and integrity hashes are listed in [package-lock.json](package-lock.json).
 
 ## Android engine inputs
 

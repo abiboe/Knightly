@@ -186,6 +186,12 @@ export function mountLibrary({store,$,icon,say}){
   if(!connected){$('search').value='';say('stats','')}
  })
  document.querySelector('#welcome form').onsubmit=e=>{e.preventDefault();send('connect',$('user').value)}
+ $('homeOptionsButton').onclick=()=>$('homeOptions').showModal()
+ $('pgnToggle').onclick=()=>{
+  const panel=$('pgnImport')
+  panel.hidden=!panel.hidden
+  $('pgnToggle').setAttribute('aria-expanded',String(!panel.hidden))
+ }
  $('refresh').onclick=()=>send('refresh')
  $('switch').onclick=()=>{send('switch');$('user').value='';window.scrollTo(0,0)}
  return {card}

@@ -15,10 +15,10 @@ export function shareNotation({screen,review,practiceBoard}){
   return '[Link "'+link+'"]'+(pgn.startsWith('[')?'\n':'\n\n')+pgn
  }
  if(screen!=='practice'||!practiceBoard?.history.length)return null
- const {history,players,branch}=practiceBoard
+ const {history,players,branch,standalone}=practiceBoard
  const game=new Chess(history[0].before)
  for(const move of history)game.move(move.lan)
- game.setHeader('Event',branch?'Knightly variation':'Knightly practice')
+ game.setHeader('Event',standalone?'Knightly analysis':branch?'Knightly variation':'Knightly practice')
  if(branch&&isGameURL(review?.record?.url))game.setHeader('Source',review.record.url)
  game.setHeader('White',players[0])
  game.setHeader('Black',players[1])

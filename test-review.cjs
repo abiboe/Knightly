@@ -82,9 +82,23 @@ async function main() {
     })
     await page.goto(origin + '/index.html')
     if(process.env.KNIGHTLY_SCREENSHOTS)await page.screenshot({path:'evidence/welcome.png'})
+    await checkHomeActions(page,'#welcome')
+    await page.click('#homeOptionsButton')
+    assert.ok(await page.isVisible('#homeOptions #importData'))
+    await page.click('#credits summary')
+    assert.ok(await page.getByRole('link',{name:'chess.js license'}).isVisible())
+    await page.setInputFiles('#backupFile',{name:'invalid.json',mimeType:'application/json',buffer:Buffer.from('{}')})
+    await page.getByText(/Select a valid Knightly 2.0 backup/).waitFor()
+    assert.ok(await page.isHidden('#restore'))
+    await page.keyboard.press('Escape')
     await testPractice(page)
     assert.deepEqual(errors,[])
-    await page.click('summary')
+    await page.click('#pgnToggle')
+    assert.equal(await page.getAttribute('#pgnToggle','aria-expanded'),'true')
+    await page.setInputFiles('#pgnFile',{name:'sample.pgn',mimeType:'application/x-chess-pgn',buffer:Buffer.from('1. a3 h6')})
+    await page.click('#end')
+    await page.waitForSelector('#board .piece[data-s=h6][data-type=bp]')
+    await page.click('#open')
     assert.equal(await page.getAttribute('textarea','autocapitalize'),'none')
     await page.fill('textarea','1. z7')
     await page.click('#paste')
@@ -520,6 +534,65 @@ async function main() {
     server.close()
   }
 }
+async function checkHomeActions(page,section){
+ const original=page.viewportSize()
+ await page.setViewportSize({width:320,height:760})
+ await page.evaluate(()=>window.scrollTo(0,0))
+ const row=await page.locator(section).boundingBox()
+ const pgn=await page.getByRole('button',{name:/Offline PGN review/i}).boundingBox()
+ const analysis=await page.getByRole('button',{name:'Analysis',exact:true}).boundingBox()
+ assert.ok(pgn&&analysis&&row)
+ for(const button of [pgn,analysis]){
+  assert.ok(button.height>=44&&button.y>=0&&button.y+button.height<=Math.min(row.y,760))
+  assert.ok(button.x>=0&&button.x+button.width<=320)
+ }
+ assert.ok(pgn.x+pgn.width<=analysis.x&&pgn.y===analysis.y)
+ assert.ok(await page.isHidden('footer'))
+ await page.setViewportSize(original)
+}
+async function testFreshAnalysis(page){
+ const practice={side:'b',level:800,moves:['e2e4']}
+ await page.evaluate(saved=>{
+  localStorage.setItem('knightly-practice-v1',JSON.stringify(saved))
+  Object.defineProperty(navigator,'share',{value:async({text})=>{window.sharedText=text}})
+ },practice)
+ await page.click('#newAnalysis')
+ const timeline=page.locator('#timeline button')
+ assert.equal(await timeline.count(),1)
+ assert.ok(await page.isHidden('#returnLine'))
+ const board=page.locator('#board')
+ const bounds=await board.boundingBox()
+ const tap=square=>{
+  const column='abcdefgh'.indexOf(square[0])
+  return board.click({position:{x:(column+.5)*bounds.width/8,y:(8.5-Number(square[1]))*bounds.height/8}})
+ }
+ for(const [from,to] of [['e2','e4'],['e7','e5']]){
+  await tap(from)
+  await page.waitForSelector('.destination[data-square='+to+']')
+  await tap(to)
+  await page.waitForSelector('.piece[data-s='+to+']')
+ }
+ await page.waitForFunction(()=>/\d/.test(document.querySelector('#lineScore').textContent))
+ assert.match(await page.innerText('#continuation'),/Stockfish 19/)
+ await page.click('#shareGame')
+ const game=new (require('chess.js').Chess)()
+ game.loadPgn(await page.evaluate(()=>window.sharedText))
+ assert.deepEqual(game.history(),['e4','e5'])
+ assert.equal(game.getHeaders().Source,undefined)
+ assert.equal(game.getHeaders().Link,undefined)
+ await page.click('#ask')
+ await page.waitForSelector('#ask[aria-pressed=true]')
+ await page.click('#ask')
+ await timeline.nth(3).waitFor()
+ await page.click('#open')
+ assert.ok(await page.isVisible('#library'))
+ assert.deepEqual(await page.evaluate(()=>JSON.parse(localStorage.getItem('knightly-practice-v1'))),practice)
+ await page.click('#newAnalysis')
+ assert.equal(await timeline.count(),1)
+ assert.equal(await page.locator('#board .piece').count(),32)
+ assert.ok(await page.isVisible('#board .piece[data-s=e2]'))
+ await page.click('#open')
+}
 async function testFirstOpen(browser,origin){
  const {Chess}=require('chess.js')
  const game=new Chess()
@@ -547,6 +620,7 @@ async function testFirstOpen(browser,origin){
  await page.click('form button')
  await page.waitForSelector('.gameOpen')
  await page.waitForFunction(()=>!document.querySelector('#refresh').disabled)
+ await checkHomeActions(page,'#library')
  const row=page.locator('.gameRow').nth(3)
  for(let layout=0;layout<2;layout++){
   assert.ok(await row.getByRole('button',{name:/Knightly Review/}).isVisible())
@@ -580,6 +654,7 @@ async function testFirstOpen(browser,origin){
  })
  await page.waitForTimeout(250)
  assert.ok(await page.isVisible('#home'))
+ await testFreshAnalysis(page)
  assert.deepEqual(errors,[])
  await page.close()
 }

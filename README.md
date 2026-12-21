@@ -1,8 +1,8 @@
 # Knightly 2.0
 
-[![Download APK](docs/images/download-apk.svg)](https://github.com/abiboe/Knightly/releases/download/v2.0.8/Knightly-2.0.8.apk)
+[![Download APK](docs/images/download-apk.svg)](https://github.com/abiboe/Knightly/releases/download/v2.0.9/Knightly-2.0.9.apk)
 
-Android 8.0+ · ARM64 · [Release notes](https://github.com/abiboe/Knightly/releases/tag/v2.0.8)
+Android 8.0+ · ARM64 · [Release notes](https://github.com/abiboe/Knightly/releases/tag/v2.0.9)
 
 **Review a finished chess game, try a better move, and play out the alternative against Stockfish 19.**
 
@@ -18,7 +18,7 @@ The screenshots use a fictional profile and local practice positions.
 
 ## Try it in a minute
 
-1. Install a [local Android build](docs/BUILD.md) and open **Knightly**. For an offline example, expand **Offline PGN review** and paste the game below.
+1. Open **Offline PGN review** at the top of the Knightly home screen, paste the game below and tap **Review PGN**. To play through your own ideas from the starting position, open **Analysis**.
 2. Step to **g4**. The red arrow shows Black's mating reply. Tap **Try … instead** to see a better move for White before g4.
 3. Tap **Best move** and tap the same button again when it says **Play**. The variation starts with the recommended move. Make moves for both sides, or choose **Vs Stockfish** for automatic replies.
 4. Tap **Resume review** below the board or **Back to review** at the top. **Resume variation** reopens the saved line at its starting position in review.

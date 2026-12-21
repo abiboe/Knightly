@@ -16,11 +16,13 @@ Android opens its share sheet for you to choose an app. You can dismiss it witho
 
 ## Moving your library settings
 
-Open **Knightly 2.0 · Backup and restore** below the library. Choose **Export backup** and save the JSON file somewhere private. On the new device, choose **Import backup**, select the file and confirm the restore. Matching preferences and saved lines are replaced. Unrelated entries remain in place.
+Open **More options** on the home screen to find the backup controls. Choose **Export backup** and save the JSON file somewhere private. On the new device, choose **Import backup**, select the file and confirm the restore. Matching preferences and saved lines are replaced. Unrelated entries remain in place.
 
 You can restore profile names, favorites, accuracy estimates, board preferences, practice and saved variations. Open each profile online to fetch its public history again. The backup omits downloaded games and detailed engine evaluations.
 
 ## Home and history
+
+**Offline PGN review** opens a field for a recorded game. Paste the moves and tap **Review PGN**, or choose a PGN file. **Analysis** opens a fresh board where you can play either side, see Stockfish’s evaluation, and try its best move. Both buttons work before you connect a profile.
 
 **Play Stockfish** works offline. For a synced library, enter a public Chess.com username. **Switch** lets you select an existing profile or add another. Each profile has its own saved hearts. The local practice game is shared across profiles on this device.
 

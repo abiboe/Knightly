@@ -198,8 +198,27 @@ body.warm:not(.review) main{display:grid!important;position:absolute;top:0;left:
 @media(max-width:780px){body.warm:not(.review) main{display:block!important;left:12px;right:12px}}
 button{touch-action:manipulation}
 #stopReviews{position:fixed;bottom:15px;right:16px;z-index:10;background:#542b2e;color:#ffd3cd;box-shadow:0 4px 18px #0008}
-#dataTools{margin:20px auto;color:#bac7ca}
-#dataTools button{margin:5px 4px 0 0;color:#b3dbff;background:#193047}
+body.review #homeOptionsButton{display:none}
+#homeOptionsButton{display:grid;place-items:center;width:44px;height:44px;padding:0;color:#c6d2dd;background:#1e262c;font-size:24px;line-height:1}
+#homeOptions .sheetTitle{margin-bottom:16px}
+#dataTools{background:#182127;color:#bac7ca;padding:14px}
+#dataTools h3{margin:0 0 5px;color:#edf4f5;font-size:16px}
+#dataTools button{min-height:44px;margin:8px 4px 0 0;color:#b3dbff;background:#193047}
+#backupStatus:empty,#pgnError:empty{display:none}
+#credits{margin-top:12px}
+#credits summary{padding:12px 0}
+#credits ul{padding-left:20px;line-height:1.65;font-size:13px}
+#analysisTools{display:grid;grid-template-columns:minmax(0,1.45fr) minmax(0,1fr);gap:8px;margin-bottom:14px}
+#analysisTools>button{display:flex;align-items:center;justify-content:center;gap:7px;min-height:48px;padding:9px 8px;border-radius:14px;font-size:14px}
+#pgnToggle{background:#173447;color:#bde4ff}
+#pgnToggle span:last-child .icon{width:14px}
+#pgnToggle[aria-expanded=true] span:last-child{transform:rotate(180deg)}
+#newAnalysis{background:#332b47;color:#e1ceff}
+#pgnImport{grid-column:1/-1;display:grid;gap:9px;min-width:0;padding:12px;background:#142735;color:#c2e4ff;border-radius:14px}
+#pgnImport textarea,#pgnFile{min-width:0;width:100%;font-size:16px}
+#pgnImport textarea{resize:vertical}
+#pgnFile{background:transparent;padding:0;font-size:13px}
+#pgnFile::file-selector-button,#paste{min-height:44px}
 main.opening aside>:not(.coach):not(.row:first-child),main.opening #bestTools{visibility:hidden}
 main.opening aside>.row:first-child button{visibility:hidden}
 #guide button{display:flex;align-items:center;justify-content:center;gap:6px;font-weight:650;min-height:43px}

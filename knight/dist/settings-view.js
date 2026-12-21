@@ -139,7 +139,8 @@ function shareState(){
  const {screen,practiceBoard}=getState()
  const button=$('shareGame')
  button.hidden=screen!=='review'&&!(screen==='practice'&&practiceBoard?.history.length)
- button.title=screen==='practice'&&practiceBoard?.branch?'Share variation':'Share game'
+ button.title=screen==='practice'&&practiceBoard?.standalone?'Share analysis':
+  screen==='practice'&&practiceBoard?.branch?'Share variation':'Share game'
  button.setAttribute('aria-label',button.title)
 }
 store.subscribe('screen',shareState)
@@ -186,9 +187,10 @@ async function importPgn(text){
 }
 notationInput.oninput=()=>say('pgnError','')
 $('paste').onclick=()=>importPgn(notationInput.value)
-document.querySelector('[type=file]').onchange=async e=>{
+$('pgnFile').onchange=async e=>{
  const file=e.target.files[0]
  if(!file)return
+ e.target.value=''
  try{importPgn(await file.text())}catch{say('pgnError','Could not read that file. Try pasting the moves.')}
 }
 

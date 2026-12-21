@@ -20,6 +20,7 @@ export function setupPractice(ui){
  const lastMove=()=>moves[moves.length-1]
 
  function persist(){
+  if(branch?.standalone)return
   const state={side,level,moves:moves.map(m=>m.lan)}
   if(feedback)state.feedback={lan:feedback.played.lan,grade:feedback.grade,detail:feedback.detail}
   if(branch){branch.save({...state,both:branch.both,future:future.map(m=>m.lan),flipped});return}
@@ -163,7 +164,7 @@ export function setupPractice(ui){
   analysis=null
   const mate=game.isCheckmate(),over=game.isGameOver()
   dispatch('lineEval',{score:mate?'Mate':over?'Draw':'…',height:mate?(game.turn()==='b'?'100%':'0%'):'50%',
-   continuation:over?'End of variation':'Stockfish 19  ·  Analyzing…'})
+   continuation:over?'End of line':'Stockfish 19  ·  Analyzing…'})
   if(!over)think(true,grading,true)
  }
  function status(){
@@ -174,7 +175,8 @@ export function setupPractice(ui){
   if(over){
    title=game.isCheckmate()?(exploring()?'Checkmate · '+(color==='White'?'Black':'White')+' wins':ours?'Checkmate · You lost':'Checkmate · You won'):'Draw'
    detail=game.isStalemate()?'Stalemate.':game.isInsufficientMaterial()?'Insufficient material.':
-    game.isThreefoldRepetition()?'Threefold repetition.':game.isDrawByFiftyMoves()?'Fifty-move rule.':'Review the game to see the turning points.'
+    game.isThreefoldRepetition()?'Threefold repetition.':game.isDrawByFiftyMoves()?'Fifty-move rule.':
+    branch?.standalone?'Select an earlier move to try another line.':'Review the game to see the turning points.'
   }else if(failed){
    title='Engine paused';detail='Retry to restart Stockfish from this position.'
   }else if(job?.hint&&!job.background){
@@ -185,7 +187,7 @@ export function setupPractice(ui){
    detail='Tap Play '+hint.san+' or move the '+pieces[hint.piece]+'. '+explain(hint)
   }else if(exploring()){
    title=color+' to move'+(game.inCheck()?' · Check':'')
-   detail='Play either side or tap Best move twice. Your original game stays unchanged.'
+   detail=branch.standalone?'Play either side or tap Best move twice.':'Play either side or tap Best move twice. Your original game stays unchanged.'
   }else if(ours&&lastMove()){
    detail='Stockfish played '+lastMove().san+'. '+(game.inCheck()?'Get your king out of check.':'Select a piece to see legal moves.')
   }
@@ -207,7 +209,8 @@ export function setupPractice(ui){
  }
  function display(delta){
   dispatch('practiceBoard',{fen:game.fen(),played:lastMove(),delta,players:playerNames(),flipped,
-   history:[...(branch?.history||[]),...moves],branch:branch?{original:branch.original}:null,
+   history:[...(branch?.history||[]),...moves],standalone:!!branch?.standalone,
+   branch:branch&&!branch.standalone?{original:branch.original}:null,
    moves:moves.slice(),future:future.slice(),side,level})
   markers();status();showGrade()
  }
@@ -237,7 +240,7 @@ export function setupPractice(ui){
    future=(saved.future||[]).map(lan=>copy.move(lan))
   }
 
-  dispatch('practiceScreen',{active:true,branch:!!branch,both:exploring()})
+  dispatch('practiceScreen',{active:true,branch:!!branch&&!branch.standalone,standalone:!!branch?.standalone,both:exploring()})
   modeControls()
   moves=history;hint=null;selected='';clearDrag()
   const played=moves.at(exploring()||lastMove()?.color===side?-1:-2)
@@ -268,6 +271,10 @@ export function setupPractice(ui){
    try{start(JSON.parse(recall(storageKey)));return}catch{remember(storageKey,'')}
   }
   setup()
+ })
+ on('newAnalysis',()=>{
+  branch={standalone:true,fen:new Chess().fen(),flipped:false}
+  start({side:'w',level:level||800,both:true,moves:[]})
  })
  on('startGame',(color,level)=>start({side:color==='random'?(Math.random()<.5?'w':'b'):color,level,moves:[]}))
  on('restart',setup)

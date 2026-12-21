@@ -43,11 +43,11 @@ export function mountPractice(ui){
   }
   if(hint)arrow(hint)
  })
- subscribe('practiceBoard',({fen,played,delta,players,flipped,history,branch,moves,future})=>{
+ subscribe('practiceBoard',({fen,played,delta,players,flipped,history,branch,standalone,moves,future})=>{
   paint(new ui.Chess(fen),played,delta,players,flipped,history)
-  if(branch){
+  if(branch||standalone){
    $('bar').style.transform=flipped?'rotate(180deg)':''
-   say('lineRoot',branch.original?'Game · '+branch.original:'From game end')
+   say('lineRoot',standalone?'Starting position':branch.original?'Game · '+branch.original:'From game end')
    $('timeline').replaceChildren(...[null,...moves,...future].map((m,index)=>{
     const button=document.createElement('button')
     button.textContent=m?m.before.split(' ')[5]+(m.color==='w'?'. ':'… ')+m.san:'Start'
@@ -63,15 +63,19 @@ export function mountPractice(ui){
   $('notation').scrollTop=$('notation').scrollHeight
  })
 
- subscribe('practiceScreen',({active,branch,both})=>{
+ subscribe('practiceScreen',({active,branch,standalone,both})=>{
   clearDrag()
   board.replaceChildren()
   document.body.classList.toggle('practice',active)
   document.body.classList.toggle('exploring',both)
   if(active)document.body.classList.add('review')
-  $('mode').hidden=$('linePanel').hidden=!branch
-  $('notation').hidden=branch
-  $('restart').hidden=$('gameReview').hidden=branch
+  const showLine=branch||!!standalone
+  $('mode').hidden=!branch
+  $('linePanel').hidden=!showLine
+  say('lineTitle',standalone?'Analysis':'Variation')
+  $('notation').hidden=showLine
+  $('restart').parentElement.hidden=showLine
+  $('restart').hidden=$('gameReview').hidden=showLine
   $('resumeReview').hidden=$('returnLine').hidden=!branch
   $('open').hidden=branch
   document.body.classList.toggle('variation',branch)
@@ -104,7 +108,7 @@ export function mountPractice(ui){
   if(send('leavePractice'))event.stopImmediatePropagation()
  },{capture:true})
  $('resumeReview').onclick=$('returnLine').onclick=()=>$('open').click()
- for(const id of ['practice','restart','both','opponent','forward','practiceFlip','retryEngine','ask','hideHint','undo','gameReview']){
+ for(const id of ['practice','newAnalysis','restart','both','opponent','forward','practiceFlip','retryEngine','ask','hideHint','undo','gameReview']){
   $(id).onclick=()=>send(id)
  }
  function square(event){
