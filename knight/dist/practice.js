@@ -1,4 +1,6 @@
 import {createEngine} from './engine.js'
+import {DEFAULT_POSITION} from './chess.js'
+import {validatePosition} from './position.js'
 // Practice owns a local board and engine. It never sends moves to an online service.
 export function setupPractice(ui){
  const {Chess,playSound,remember,recall,explain,pieces,store,rules}=ui
@@ -208,8 +210,10 @@ export function setupPractice(ui){
   targets?.then(list=>{if(active()&&markerId===id)publish(list)},()=>{if(markerId===id)engineFailure()})
  }
  function display(delta){
-  dispatch('practiceBoard',{fen:game.fen(),played:lastMove(),delta,players:playerNames(),flipped,
+  const fen=branch?.standalone&&!moves.length?branch.fen:game.fen()
+  dispatch('practiceBoard',{fen,played:lastMove(),delta,players:playerNames(),flipped,
    history:[...(branch?.history||[]),...moves],standalone:!!branch?.standalone,
+   rootFen:branch?.standalone?branch.fen:null,
    branch:branch&&!branch.standalone?{original:branch.original}:null,
    moves:moves.slice(),future:future.slice(),side,level})
   markers();status();showGrade()
@@ -272,9 +276,13 @@ export function setupPractice(ui){
   }
   setup()
  })
- on('newAnalysis',()=>{
-  branch={standalone:true,fen:new Chess().fen(),flipped:false}
-  start({side:'w',level:level||800,both:true,moves:[]})
+ function startAnalysis(fen,orientation){
+  branch={standalone:true,fen,flipped:orientation}
+  start({side:fen.split(' ')[1],level:level||800,both:true,moves:[]})
+ }
+ on('newAnalysis',()=>startAnalysis(DEFAULT_POSITION,false))
+ on('setAnalysisPosition',fen=>{
+  if(active()&&branch?.standalone)startAnalysis(validatePosition(fen),flipped)
  })
  on('startGame',(color,level)=>start({side:color==='random'?(Math.random()<.5?'w':'b'):color,level,moves:[]}))
  on('restart',setup)

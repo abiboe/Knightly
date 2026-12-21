@@ -1,3 +1,4 @@
+import {DEFAULT_POSITION} from './chess.js'
 // View state comes from the store. Pointer capture and animation belong here.
 export function mountPractice(ui){
  const {$,board,say,arrow,highlight,paint,store,gradeBadge}=ui
@@ -43,11 +44,13 @@ export function mountPractice(ui){
   }
   if(hint)arrow(hint)
  })
- subscribe('practiceBoard',({fen,played,delta,players,flipped,history,branch,standalone,moves,future})=>{
+ subscribe('practiceBoard',({fen,played,delta,players,flipped,history,branch,standalone,rootFen,moves,future})=>{
   paint(new ui.Chess(fen),played,delta,players,flipped,history)
   if(branch||standalone){
    $('bar').style.transform=flipped?'rotate(180deg)':''
-   say('lineRoot',standalone?'Starting position':branch.original?'Game · '+branch.original:'From game end')
+   const rootLabel=standalone?(rootFen===DEFAULT_POSITION?'Starting position':'Custom position'):
+    branch.original?'Game · '+branch.original:'From game end'
+   say('lineRoot',rootLabel)
    $('timeline').replaceChildren(...[null,...moves,...future].map((m,index)=>{
     const button=document.createElement('button')
     button.textContent=m?m.before.split(' ')[5]+(m.color==='w'?'. ':'… ')+m.san:'Start'
@@ -72,6 +75,7 @@ export function mountPractice(ui){
   const showLine=branch||!!standalone
   $('mode').hidden=!branch
   $('linePanel').hidden=!showLine
+  $('setupPosition').hidden=!standalone
   say('lineTitle',standalone?'Analysis':'Variation')
   $('notation').hidden=showLine
   $('restart').parentElement.hidden=showLine

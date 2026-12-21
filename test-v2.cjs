@@ -35,6 +35,33 @@ function architecture(){
   assert.deepEqual(calls,['position startpos','go depth 2','stop','quit'])
 }
 architecture()
+function setupPositions(){
+ const {validatePosition}=require('./knight/dist/position.js')
+ const kings='4k3/8/8/8/8/8/8/4K3'
+ for(const fen of [
+  'r3k2r/8/8/8/8/8/8/R3K2R w KQkq - 18 37',
+  '4k3/8/8/3pP3/8/8/8/4K3 w - d6 0 22',
+  'rnbqkbnr/pppppppp/8/8/4P3/8/PPPP1PPP/RNBQKBNR b KQkq e3 0 1',
+  '4k3/8/8/8/8/8/4R3/4K3 b - - 0 1', // Black to move in check.
+  '7k/6Q1/6K1/8/8/8/8/8 b - - 0 1',   // Checkmate.
+  '7k/5Q2/6K1/8/8/8/8/8 b - - 0 1',   // Stalemate.
+ ])assert.equal(validatePosition(fen),fen)
+ for(const fen of [
+  kings,
+  kings+' w - - 1.5 1',
+  kings+' w - - 10000 1',
+  kings+' w - - 0 1000000',
+  kings+' w K - 0 1',                          // No rook on h1.
+  kings+' w - d6 0 2',                         // No pawn on d5.
+  '4k3/8/8/3pP3/8/8/8/4K3 w - d6 5 22',       // A pawn move must reset the clock.
+  '4k3/8/8/8/8/8/PPPPPPPP/Q2QK3 w - - 0 1',   // Two queens and all eight pawns.
+  '8/8/8/8/8/8/8/4K3 w - - 0 1',              // No black king.
+  '8/8/8/8/8/8/4k3/4K3 w - - 0 1',            // Touching kings.
+  'P3k3/8/8/8/8/8/8/4K3 w - - 0 1',           // Unpromoted pawn on rank eight.
+  '4k3/8/8/8/8/8/4R3/4K3 w - - 0 1',          // Player who just moved is in check.
+ ])assert.throws(()=>validatePosition(fen),Error,fen)
+}
+setupPositions()
 function sharing(){
  const script=fs.readFileSync('knight/dist/sharing.js','utf8').replace(/^import .*/gm,'').replaceAll('export function','function')
  w.eval(script)

@@ -9,6 +9,7 @@ import {createHistory} from './history.js'
 import {createSession} from './session.js'
 import {mountLibrary} from './library-view.js'
 import {mountPractice} from './practice-view.js'
+import {mountPositionEditor} from './position-editor.js'
 import {mountReview} from './review-view.js'
 import {mountSettings} from './settings-view.js'
 import {setupSharing} from './sharing.js'
@@ -39,6 +40,7 @@ const libraryView=mountLibrary({...ui,store})
 const boardView=mountReview({...ui,store})
 store.on('stopReplay',boardView.stop)
 mountPractice({...ui,...boardView,Chess,store})
+mountPositionEditor({store,$:ui.$})
 
 const recentScores=new Map()
 const reviews=setupReviews({Chess,...repository,lookup:key=>recentScores.get(key),

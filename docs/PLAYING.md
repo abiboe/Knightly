@@ -24,6 +24,8 @@ You can restore profile names, favorites, accuracy estimates, board preferences,
 
 **Offline PGN review** opens a field for a recorded game. Paste the moves and tap **Review PGN**, or choose a PGN file. **Analysis** opens a fresh board where you can play either side, see Stockfish’s evaluation, and try its best move. Both buttons work before you connect a profile.
 
+In **Analysis**, tap **Set Up Position** to edit the current board. Choose a piece and tap a square to place it, or paste a full FEN. **Copy FEN** copies the position from the field. For a hand-built position, set whose turn it is and which sides can still castle. Tap **Analyze position** to start a new line there. **Best move** shows Stockfish’s suggestion. Tap the same button again to play it. **Cancel** returns to the line you were exploring.
+
 **Play Stockfish** works offline. For a synced library, enter a public Chess.com username. **Switch** lets you select an existing profile or add another. Each profile has its own saved hearts. The local practice game is shared across profiles on this device.
 
 Knightly checks the archive on launch, on **Refresh** and when returning to the library after a minute. The newest games arrive first. Older months are cached. A partial sync reports missing months. An empty account, restricted games and games against bots that the public archive omits cannot be reconstructed from the signed-in website. Import a PGN for a missing game.

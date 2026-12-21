@@ -14,6 +14,7 @@
 <button id=practiceMotion class="push picker" aria-haspopup=dialog aria-label="Piece animation speed"></button></div></article>
 <div id=practicePanel>
 <div class="row controls"><button id=ask class=primary>Best move</button><button id=undo>↶ Undo</button><button id=forward hidden>Next ›</button><button id=practiceFlip aria-label="Flip board">⇅ Flip</button></div>
+<button id=setupPosition hidden aria-haspopup=dialog aria-controls=positionEditor><span data-icon=line></span>Set Up Position</button>
 <button id=resumeReview hidden><i data-icon=back></i>Resume review</button>
 <div id=mode class="row controls" hidden><button id=both>Both sides</button><button id=opponent>Vs Stockfish</button></div>
 <div class="row controls"><button id=restart>New game</button><button id=gameReview>Review game</button></div>
@@ -194,6 +195,29 @@ header i{height:38px;width:38px}header .icon{width:28px;height:28px}
 </div>
 <p id=replaceNote hidden>Starting a new game will replace your saved practice game.</p>
 <div class="row controls"><button id=cancelGame>Cancel</button><button class=primary id=startGame>Start game</button></div></dialog>
+<dialog id=positionEditor aria-labelledby=positionEditorTitle>
+<div class=sheetTitle><h2 id=positionEditorTitle>Set Up Position</h2><button class=dismiss data-icon=close aria-label="Close position editor"></button></div>
+<div class=positionScroll>
+ <div class=fenLabel><label for=positionFen>FEN</label><small id=copyPositionStatus role=status></small><button id=copyPositionFen>Copy FEN</button></div>
+ <div class=fenRow><input id=positionFen type=text autocomplete=off autocapitalize=none autocorrect=off spellcheck=false placeholder="Paste a FEN" aria-describedby=positionError><button id=loadPositionFen>Load FEN</button></div>
+ <div class=positionWorkspace>
+  <div><div id=positionGrid role=group aria-label="Position board"></div>
+   <div class=positionPresets><button id=currentPosition>Current board</button><button id=startPosition>Starting board</button><button id=clearPosition>Clear board</button></div>
+  </div>
+  <div class=positionTools>
+   <p id=positionHelp>Choose a piece, then tap a square.</p>
+   <div id=piecePalette role=group aria-label="Piece palette" aria-describedby=positionHelp></div>
+   <label class=turnChoice for=positionTurn>Side to move<select id=positionTurn><option value=w>White</option><option value=b>Black</option></select></label>
+   <fieldset id=positionRights><legend>Castling rights</legend>
+    <label><input type=checkbox value=K>White O-O</label><label><input type=checkbox value=Q>White O-O-O</label>
+    <label><input type=checkbox value=k>Black O-O</label><label><input type=checkbox value=q>Black O-O-O</label>
+   </fieldset>
+  </div>
+ </div>
+</div>
+<p id=positionError role=alert></p>
+<div class=positionActions><button id=cancelPosition>Cancel</button><button id=applyPosition class=primary>Analyze position</button></div>
+</dialog>
 <dialog id=promotion aria-labelledby=promoTitle>
 <div class=sheetTitle><i data-icon=knight></i><h2 id=promoTitle>Promote pawn</h2><button class=dismiss aria-label=Close data-icon=close></button></div>
 <p id=promoDetail></p><div class=controls><button value=q>Queen</button><button value=r>Rook</button><button value=b>Bishop</button><button value=n>Knight</button></div></dialog>

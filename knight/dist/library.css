@@ -292,3 +292,50 @@ button:active:not(:disabled){filter:brightness(.88)}
 #moves [data-grade="Miss"],#board .mark.Miss{--grade:#a13d76}
 #board .mark.Excellent b,#board .mark.Miss b{background:var(--grade);color:white}
 #dots .Miss{fill:#e78cb7}
+
+#setupPosition{display:flex;align-items:center;justify-content:center;gap:8px;min-height:44px;background:#332b47;color:#e1ceff}
+#setupPosition .icon{width:18px;height:18px}
+#positionEditor{width:min(710px,calc(100% - 20px));padding:16px;max-height:92vh;max-height:92dvh;overflow:hidden}
+#positionEditor[open]{display:flex;flex-direction:column}
+#positionEditor .sheetTitle{flex:none}
+#positionEditor .positionScroll{min-height:0;overflow:auto;overscroll-behavior:contain;margin:0;padding:2px}
+#positionEditor label,#positionRights legend{font-size:13px;font-weight:650}
+.fenRow{display:flex;gap:6px;margin:5px 0 14px}
+.fenLabel{display:flex;align-items:center;gap:8px}
+.fenLabel small{margin-left:auto}
+.fenLabel button{padding:6px 10px;background:#243c36;color:#abebd1}
+#positionFen{min-width:0;background:#1d242a;font:14px ui-monospace,monospace;letter-spacing:0}
+#positionEditor button:not(.positionSquare),#positionTurn{min-height:42px}
+.fenRow button{white-space:nowrap;color:#dbcfff;background:#332b47}
+.positionWorkspace{display:grid;grid-template-columns:minmax(0,1.18fr) minmax(0,1fr);gap:14px}
+#positionGrid{display:grid;grid-template-columns:repeat(8,1fr);aspect-ratio:1;overflow:hidden;border-radius:8px}
+.positionSquare{position:relative;display:grid;place-items:center;border-radius:0;padding:0;min-width:0;min-height:0;background:#e2eee2;color:#274638}
+.positionSquare.dark{background:#66968a;color:#132c22}
+.positionSquare svg{width:100%;height:100%;position:absolute;inset:0;pointer-events:none}
+.positionSquare:focus-visible{outline:3px solid #623a99;outline-offset:-3px;z-index:1}
+.positionSquare small{position:absolute;font:650 9px system-ui;color:inherit;pointer-events:none}
+.positionSquare .rank{top:0;left:2px}.positionSquare .file{bottom:0;right:2px}
+.positionPresets,.positionActions{display:flex;gap:6px;margin-top:8px}
+.positionPresets button{flex:1;padding:6px 2px;font-size:12px}
+.positionTools{display:grid;align-content:start;gap:8px}
+#positionHelp{color:#c5d1d1}
+#piecePalette{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:4px}
+#piecePalette button{display:grid;place-items:center;min-width:0;padding:3px;background:#68807a;color:#d9e9e4;border:2px solid transparent;border-radius:7px}
+#piecePalette svg{width:100%;max-width:38px;height:34px}
+#piecePalette [data-piece="-"]{grid-column:1/-1;background:#242d33}
+#piecePalette [aria-pressed=true]{border-color:#a3ffdc;background:#405b51}
+.turnChoice{display:flex;align-items:center;justify-content:space-between;gap:8px}
+#positionTurn{padding-inline:10px}
+#positionRights{display:grid;grid-template-columns:1fr 1fr;gap:2px 8px;min-width:0;margin:0;padding:4px 8px 7px;border:1px solid #38434a;border-radius:8px}
+#positionRights label{display:flex;align-items:center;gap:4px;min-height:32px;white-space:nowrap}
+#positionRights input{width:auto;margin:0;accent-color:var(--m)}
+#positionError{margin:8px 0 0;color:#ffb9b5;font-size:13px}
+#positionError:empty{display:none}
+.positionActions{flex:none;margin-bottom:0;justify-content:flex-end}
+.positionActions .primary{min-width:50%}
+@media(max-width:570px){
+ #positionEditor{padding:12px}
+ .positionWorkspace{grid-template-columns:1fr;gap:12px}
+ #positionGrid{width:min(100%,410px);margin:auto}
+ #positionFen{font-size:16px}
+}

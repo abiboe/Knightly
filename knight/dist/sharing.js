@@ -16,7 +16,7 @@ export function shareNotation({screen,review,practiceBoard}){
  }
  if(screen!=='practice'||!practiceBoard?.history.length)return null
  const {history,players,branch,standalone}=practiceBoard
- const game=new Chess(history[0].before)
+ const game=new Chess(standalone&&practiceBoard.rootFen?practiceBoard.rootFen:history[0].before)
  for(const move of history)game.move(move.lan)
  game.setHeader('Event',standalone?'Knightly analysis':branch?'Knightly variation':'Knightly practice')
  if(branch&&isGameURL(review?.record?.url))game.setHeader('Source',review.record.url)

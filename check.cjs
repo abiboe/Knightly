@@ -2,8 +2,9 @@ const fs=require('fs'),{JSDOM}=require('jsdom'),assert=require('assert'),{Chess}
 const w=new JSDOM(fs.readFileSync('knight/dist/index.html','utf8'),{url:'https://appassets.androidplatform.net/',runScripts:'outside-only',pretendToBeVisual:true}).window
 w.addEventListener('error',()=>{process.exitCode=1})
 w.Chess=Chess;w.indexedDB=require('fake-indexeddb').indexedDB;w.Worker=class{postMessage(){}terminate(){}};w.scrollTo=()=>{}
+w.DEFAULT_POSITION=require('chess.js').DEFAULT_POSITION
 w.fetch=async url=>({ok:true,json:async()=>url.endsWith('archives')?{archives:['2025/01','2025/02','2025/03','2025/04']}:url.endsWith('stats')?{chess_blitz:{last:{rating:1400}}}:{games:Array.from({length:11},(_,i)=>({white:{username:'user',result:'win'},black:{username:'other'+i,rating:1210},time_class:'blitz',end_time:1700000000+i,pgn:'[White "user"]\n[Black "other"]\n\n1. e4 e5 2. Nf3',rules:'chess'}))}})
-w.eval(['board-renderer','repository','sync','store','rules','chess-client','engine','library','history','session','practice','reviews','library-view','settings-view','comparison','sharing','practice-view','review-view','app'].map(name=>fs.readFileSync('knight/dist/'+name+'.js','utf8').replaceAll('export function','function').replace(/^import .*/gm,'')).join('\n')+`
+w.eval(['board-renderer','repository','sync','store','rules','chess-client','engine','library','history','session','position','position-editor','practice','reviews','library-view','settings-view','comparison','sharing','practice-view','review-view','app'].map(name=>fs.readFileSync('knight/dist/'+name+'.js','utf8').replaceAll('export function','function').replace(/^import .*/gm,'')).join('\n')+`
 window.sync=historyController.sync
 window.testAccuracy=estimateAccuracy
 window.testHighlight=async(pgn,scores,ply,choices=[])=>{
